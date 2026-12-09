@@ -148,7 +148,7 @@ export function SettingsScreen({ onBackToWebsite }: { onBackToWebsite?: () => vo
               </h2>
               <p className="text-xs text-[var(--muted)]">
                 {accentHue < 0
-                  ? `Editorial Monochrome (${accentPreview.accent})`
+                  ? `Editorial Indigo (${accentPreview.accent})`
                   : `Dynamic Material color (${accentPreview.accent})`}
               </p>
             </div>
@@ -157,11 +157,11 @@ export function SettingsScreen({ onBackToWebsite }: { onBackToWebsite?: () => vo
           <button
             type="button"
             onClick={() => setAccentHue(DEFAULT_ACCENT_HUE)}
-            aria-label="Reset accent hue to editorial monochrome"
+            aria-label="Reset accent hue to default editorial indigo"
             className="min-h-[48px] px-3.5 rounded-full bg-[var(--surface-raised)] text-xs font-bold inline-flex items-center gap-1.5 hover:bg-[var(--accent)] hover:text-[var(--on-accent)] transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            Editorial Mono
+            Default Indigo
           </button>
         </div>
 

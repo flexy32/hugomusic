@@ -252,10 +252,10 @@ export function NowPlayingModal() {
                         ref={isActive ? activeLyricRef : null}
                         type="button"
                         onClick={() => requestSeek(line.time)}
-                        className={`w-full min-h-[48px] text-left px-5 py-2.5 rounded-[18px] transition-all duration-300 cursor-pointer block ${
+                        className={`w-full min-h-[48px] text-left px-5 py-3 rounded-[18px] transition-all duration-300 cursor-pointer block ${
                           isActive
-                            ? 'text-[var(--accent)] bg-[var(--accent-soft)] text-xl sm:text-2xl font-extrabold scale-[1.01]'
-                            : 'text-[var(--text)]/45 hover:text-[var(--text)]/80 text-base sm:text-lg font-semibold'
+                            ? 'text-[var(--on-accent)] bg-[var(--accent)] shadow-md text-xl sm:text-2xl font-bold scale-[1.01]'
+                            : 'text-[var(--text)]/55 hover:text-[var(--text)] text-base sm:text-lg font-medium'
                         }`}
                       >
                         {line.text}

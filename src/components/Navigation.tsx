@@ -1,4 +1,13 @@
-import { ArrowLeft, BarChart3, Compass, Heart, Home, ListMusic, Search, Settings } from 'lucide-react';
+import {
+  Activity,
+  ArrowLeft,
+  Compass,
+  Disc3,
+  Heart,
+  Library,
+  ScanSearch,
+  SlidersHorizontal,
+} from 'lucide-react';
 import type { NavTab } from '../types/music';
 import { HugoLogo } from './HugoLogo';
 
@@ -9,12 +18,12 @@ interface NavigationProps {
   onBackToWebsite?: () => void;
 }
 
-const NAV_ITEMS: { id: NavTab; label: string; icon: typeof Home }[] = [
-  { id: 'feed', label: 'Feed', icon: Home },
-  { id: 'search', label: 'Search', icon: Search },
-  { id: 'playlists', label: 'Playlists', icon: ListMusic },
-  { id: 'stats', label: 'Stats', icon: BarChart3 },
-  { id: 'settings', label: 'Settings', icon: Settings },
+const NAV_ITEMS: { id: NavTab; label: string; icon: typeof Compass }[] = [
+  { id: 'feed', label: 'Feed', icon: Compass },
+  { id: 'search', label: 'Search', icon: ScanSearch },
+  { id: 'playlists', label: 'Playlists', icon: Library },
+  { id: 'stats', label: 'Stats', icon: Activity },
+  { id: 'settings', label: 'Settings', icon: SlidersHorizontal },
 ];
 
 export function Navigation({ activeTab, onSelectTab, likedCount, onBackToWebsite }: NavigationProps) {
@@ -38,7 +47,7 @@ export function Navigation({ activeTab, onSelectTab, likedCount, onBackToWebsite
                 </span>
               </div>
               <div className="text-[11px] text-[var(--muted)] mt-1 flex items-center gap-1">
-                <Compass className="w-3 h-3" aria-hidden="true" />
+                <Disc3 className="w-3 h-3 text-[var(--accent)]" aria-hidden="true" />
                 Web Player
               </div>
             </div>

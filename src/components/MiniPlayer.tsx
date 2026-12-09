@@ -1,5 +1,6 @@
-import { Heart, Loader2, Pause, Play, SkipForward } from 'lucide-react';
+import { Heart, Loader2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import { usePlayerStore } from '../store/usePlayerStore';
+import { formatTime } from '../utils/format';
 import { TrackArtworkCard } from './TrackArtworkCard';
 
 export function MiniPlayer() {
@@ -13,6 +14,7 @@ export function MiniPlayer() {
 
   const togglePlay = usePlayerStore((s) => s.togglePlay);
   const nextTrack = usePlayerStore((s) => s.nextTrack);
+  const previousTrack = usePlayerStore((s) => s.previousTrack);
   const toggleLike = usePlayerStore((s) => s.toggleLike);
   const setNowPlayingOpen = usePlayerStore((s) => s.setNowPlayingOpen);
 
@@ -53,8 +55,14 @@ export function MiniPlayer() {
               isPlaying={isPlaying}
             />
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-bold truncate">{track.title}</div>
-              <div className="text-xs text-[var(--muted)] truncate">{track.artist}</div>
+              <div className="text-sm font-bold truncate text-[var(--accent)]">{track.title}</div>
+              <div className="text-xs text-[var(--muted)] truncate tabular-nums">
+                {track.artist}
+                <span className="hidden sm:inline">
+                  {' '}
+                  · {formatTime(currentTime)} / {formatTime(total)}
+                </span>
+              </div>
             </div>
           </button>
 
@@ -70,6 +78,15 @@ export function MiniPlayer() {
               }`}
             >
               <Heart className={`w-5 h-5 ${isLiked ? 'fill-current' : ''}`} aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={previousTrack}
+              aria-label="Previous track"
+              className="hidden sm:flex min-w-[44px] min-h-[44px] items-center justify-center rounded-full text-[var(--text)] hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
+            >
+              <SkipBack className="w-4 h-4" aria-hidden="true" />
             </button>
 
             <button

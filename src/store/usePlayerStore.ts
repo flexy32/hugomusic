@@ -325,7 +325,7 @@ export const usePlayerStore = create<PlayerState>()(
       clearSleepTimer: () => set({ sleepTimerMinutes: null, sleepTimerEndsAt: null }),
     }),
     {
-      name: 'hugo-music-storage-v2',
+      name: 'hugo-music-storage-v3',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         theme: state.theme,

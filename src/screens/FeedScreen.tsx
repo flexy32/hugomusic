@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Heart, Play, Plus, RefreshCw, Sparkles } from 'lucide-react';
+import { AlertTriangle, Heart, Play, Plus, RefreshCw, Shuffle, Sparkles } from 'lucide-react';
 import { MOODS, musicService } from '../services/musicService';
 import { usePlayerStore } from '../store/usePlayerStore';
 import type { HomeShelves, MoodId, Track } from '../types/music';
@@ -143,15 +143,30 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
           </p>
         </div>
 
-        {onBackToWebsite && (
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={onBackToWebsite}
-            className="min-[901px]:hidden min-h-[48px] px-4 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs font-bold text-[var(--muted)] hover:text-[var(--text)] shrink-0 cursor-pointer"
+            onClick={() => {
+              const randomIdx = Math.floor(Math.random() * tracks.length);
+              const pick = tracks[randomIdx] ?? tracks[0];
+              if (pick) playTrack(pick, tracks);
+            }}
+            className="min-h-[44px] px-4 rounded-full bg-[var(--accent)] text-[var(--on-accent)] text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-sm hover:brightness-110 active:scale-95 transition-all cursor-pointer"
           >
-            Website
+            <Shuffle className="w-4 h-4" aria-hidden="true" />
+            <span>Shuffle All</span>
           </button>
-        )}
+
+          {onBackToWebsite && (
+            <button
+              type="button"
+              onClick={onBackToWebsite}
+              className="min-[901px]:hidden min-h-[44px] px-4 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs font-bold text-[var(--muted)] hover:text-[var(--text)] shrink-0 cursor-pointer"
+            >
+              Website
+            </button>
+          )}
+        </div>
       </header>
 
       {/* Shelf 1: Jump back in (Horizontal Cards) */}
@@ -176,7 +191,11 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
                 <button
                   type="button"
                   onClick={() => playTrack(track, tracks)}
-                  className="w-full text-left rounded-[22px] p-2.5 bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-raised)] transition-all cursor-pointer"
+                  className={`w-full text-left rounded-[22px] p-2.5 border transition-all cursor-pointer ${
+                    isCurrent
+                      ? 'bg-[var(--accent-soft)] border-[var(--accent)]/50 shadow-sm'
+                      : 'bg-[var(--surface)] border-[var(--border)] hover:bg-[var(--surface-raised)]'
+                  }`}
                 >
                   <div className="relative">
                     <TrackArtworkCard
@@ -190,7 +209,7 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
                       className={`absolute bottom-2 left-2 w-10 h-10 rounded-full flex items-center justify-center shadow-md transition-all ${
                         isCurrent
                           ? 'bg-[var(--accent)] text-[var(--on-accent)] opacity-100'
-                          : 'bg-black/65 text-white opacity-0 group-hover:opacity-100 backdrop-blur-md'
+                          : 'bg-black/70 text-white opacity-90 group-hover:opacity-100 group-hover:scale-105 backdrop-blur-md'
                       }`}
                       aria-hidden="true"
                     >
@@ -205,8 +224,13 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
                     >
                       {track.title}
                     </div>
-                    <div className="text-xs text-[var(--muted)] truncate mt-0.5">
-                      {track.artist}
+                    <div className="text-xs text-[var(--muted)] truncate mt-0.5 flex items-center justify-between gap-1">
+                      <span className="truncate">{track.artist}</span>
+                      {isCurrent && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--accent)] text-[var(--on-accent)] shrink-0">
+                          Playing
+                        </span>
+                      )}
                     </div>
                   </div>
                 </button>
@@ -274,12 +298,19 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
                     isPlaying={isCurrent && isPlaying}
                   />
                   <div className="min-w-0 flex-1">
-                    <div
-                      className={`text-sm font-bold truncate ${
-                        isCurrent ? 'text-[var(--accent)]' : ''
-                      }`}
-                    >
-                      {track.title}
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`text-sm font-bold truncate ${
+                          isCurrent ? 'text-[var(--accent)]' : ''
+                        }`}
+                      >
+                        {track.title}
+                      </span>
+                      {isCurrent && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--accent)] text-[var(--on-accent)] shrink-0">
+                          Playing
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-[var(--muted)] truncate mt-0.5">
                       {track.artist} · {track.moods[0]} · {formatTime(track.duration)}

@@ -10,9 +10,9 @@
   --border: rgba(0, 0, 0, 0.09);
   --glass-bg: rgba(255, 255, 255, 0.84);
   --glass-strong: rgba(255, 255, 255, 0.92);
-  --accent: #000000;
+  --accent: #4338CA;
   --on-accent: #FFFFFF;
-  --accent-soft: rgba(0, 0, 0, 0.06);
+  --accent-soft: rgba(67, 56, 202, 0.10);
   --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.12);
 }
 
@@ -64,6 +64,7 @@ body {
   background-color: var(--bg);
   color: var(--text);
   font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

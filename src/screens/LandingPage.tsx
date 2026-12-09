@@ -219,14 +219,6 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={() => onLaunchPlayer(false)}
-              className={`hidden sm:inline-flex items-center justify-center rounded-full px-6 py-2.5 bg-black text-white text-sm font-medium transition-transform hover:scale-[1.03] active:scale-[0.99] cursor-pointer ${focusRingClass}`}
-            >
-              Open Web Player
-            </button>
-
-            <button
-              type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
@@ -291,13 +283,13 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
           Built on LastWave (GPL-3.0) so your listening stays calm, clear, and ad-free.
         </p>
 
-        <div className="mt-12 flex flex-col items-center gap-5 animate-fade-rise-delay-2">
+        <div className="mt-10 flex flex-col items-center gap-5 animate-fade-rise-delay-2 w-full">
           <button
             type="button"
             onClick={() => onLaunchPlayer(!isPlaying)}
-            className={`rounded-full px-12 sm:px-14 py-4 sm:py-5 bg-black text-white text-sm sm:text-base font-medium transition-transform hover:scale-[1.03] active:scale-[0.99] cursor-pointer ${focusRingClass}`}
+            className={`rounded-2xl px-14 py-4 bg-white/70 hover:bg-white/90 backdrop-blur-xl border border-black/15 shadow-[0_12px_36px_rgba(0,0,0,0.08)] text-black text-base font-semibold tracking-wide transition-all hover:scale-[1.03] active:scale-[0.99] cursor-pointer ${focusRingClass}`}
           >
-            Launch Web Player
+            Enter
           </button>
 
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs sm:text-sm text-[#6F6F6F]">
@@ -337,6 +329,50 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
             >
               Live Studio EQ
             </button>
+          </div>
+
+          {/* Hugo Music Brand & Specs Table */}
+          <div className="w-full max-w-xl mt-4 rounded-3xl bg-white/80 backdrop-blur-xl border border-black/10 shadow-[0_16px_44px_rgba(0,0,0,0.06)] overflow-hidden text-left">
+            <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-black/10 bg-white/60">
+              <div className="flex items-center gap-3.5">
+                <div className="p-1 rounded-2xl bg-white border border-black/10 shadow-xs">
+                  <HugoLogo size={42} className="rounded-xl" />
+                </div>
+                <div>
+                  <div className="text-sm font-semibold text-black leading-tight">Hugo Music</div>
+                  <div className="text-xs text-[#6F6F6F] mt-0.5">
+                    v4.2.2 · Open-Source Audio Player
+                  </div>
+                </div>
+              </div>
+              <span className="text-[11px] font-medium px-3 py-1 rounded-full bg-black/5 text-black">
+                Web &amp; Android
+              </span>
+            </div>
+
+            <table className="w-full text-xs sm:text-sm border-collapse">
+              <tbody>
+                {[
+                  ['Audio Engine', 'HTML5 + 5-Band Web Audio Biquad EQ'],
+                  ['Lyrics', 'Line-by-line synced with tap-to-seek'],
+                  ['Themes', 'Light, Dark, AMOLED & Dynamic Accent'],
+                  ['License', 'GPL-3.0 · Free & Ad-Free'],
+                ].map(([label, value], i) => (
+                  <tr
+                    key={label}
+                    className={i > 0 ? 'border-t border-black/8' : undefined}
+                  >
+                    <th
+                      scope="row"
+                      className="px-5 py-3 font-medium text-[#6F6F6F] w-[36%] align-top"
+                    >
+                      {label}
+                    </th>
+                    <td className="px-5 py-3 font-medium text-black">{value}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       </main>
@@ -586,15 +622,6 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
             className="underline decoration-1 underline-offset-2 hover:decoration-2 focus-visible:decoration-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-black rounded-xs"
           >
             GitHub
-          </a>{' '}
-          · Template by{' '}
-          <a
-            href="https://motionsites.co"
-            target="_blank"
-            rel="noopener"
-            className="underline decoration-1 underline-offset-2 hover:decoration-2 focus-visible:decoration-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-black rounded-xs"
-          >
-            motionsites.co
           </a>
         </p>
       </footer>

@@ -1,6 +1,6 @@
 import type { ThemeMode } from '../types/music';
 
-export const DEFAULT_ACCENT_HUE = -1; // Editorial Monochrome (#000000 on light, #FFFFFF on dark)
+export const DEFAULT_ACCENT_HUE = -1; // Default Editorial Indigo (#4338CA on light, #818CF8 on dark)
 
 function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   const sn = s / 100;
@@ -56,14 +56,14 @@ export function computeAccentTokens(hue: number, isLight: boolean): {
   if (hue < 0) {
     return isLight
       ? {
-          accent: '#000000',
+          accent: '#4338CA',
           onAccent: '#FFFFFF',
-          accentSoft: 'rgba(0, 0, 0, 0.06)',
+          accentSoft: 'rgba(67, 56, 202, 0.10)',
         }
       : {
-          accent: '#FFFFFF',
-          onAccent: '#000000',
-          accentSoft: 'rgba(255, 255, 255, 0.12)',
+          accent: '#818CF8',
+          onAccent: '#0A0A0A',
+          accentSoft: 'rgba(129, 140, 248, 0.16)',
         };
   }
 
