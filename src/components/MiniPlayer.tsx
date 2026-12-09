@@ -43,7 +43,7 @@ export function MiniPlayer() {
             type="button"
             onClick={() => setNowPlayingOpen(true)}
             aria-label={`Open Now Playing for ${track.title} by ${track.artist}`}
-            className="min-h-[48px] flex items-center gap-3 flex-1 min-w-0 text-left rounded-[16px] pr-2 hover:bg-white/5 transition-colors cursor-pointer"
+            className="min-h-[48px] flex items-center gap-3 flex-1 min-w-0 text-left rounded-[16px] pr-2 hover:bg-[var(--surface-raised)]/60 transition-colors cursor-pointer"
           >
             <TrackArtworkCard
               artwork={track.artwork}

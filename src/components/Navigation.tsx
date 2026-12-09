@@ -27,12 +27,19 @@ export function Navigation({ activeTab, onSelectTab, likedCount, onBackToWebsite
       >
         <div>
           <div className="flex items-center gap-3 px-2 mb-8">
-            <HugoLogo size={40} />
+            <HugoLogo size={36} className="rounded-lg" />
             <div>
-              <div className="text-lg font-extrabold tracking-tight leading-none">Hugo Music</div>
-              <div className="text-xs text-[var(--muted)] mt-1 flex items-center gap-1">
+              <div className="flex items-baseline gap-1.5">
+                <span className="font-display-serif text-3xl tracking-tight leading-none">
+                  Hugo
+                </span>
+                <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-[var(--muted)]">
+                  MUSIC
+                </span>
+              </div>
+              <div className="text-[11px] text-[var(--muted)] mt-1 flex items-center gap-1">
                 <Compass className="w-3 h-3" aria-hidden="true" />
-                LastWave Edition
+                Web Player
               </div>
             </div>
           </div>
@@ -60,7 +67,7 @@ export function Navigation({ activeTab, onSelectTab, likedCount, onBackToWebsite
                     <span
                       className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full ${
                         isActive
-                          ? 'bg-black/15 text-[var(--on-accent)]'
+                          ? 'bg-[var(--on-accent)]/15 text-[var(--on-accent)]'
                           : 'bg-[var(--surface-raised)] text-[var(--text)]'
                       }`}
                     >

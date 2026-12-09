@@ -126,14 +126,19 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
       {/* Header / Greeting */}
       <header className="flex items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2.5 min-[901px]:hidden mb-2">
-            <HugoLogo size={32} />
-            <span className="text-sm font-extrabold tracking-tight text-[var(--muted)]">
-              Hugo Music
+          <div className="flex items-center gap-2 min-[901px]:hidden mb-2">
+            <HugoLogo size={28} className="rounded-md" />
+            <span className="font-display-serif text-2xl tracking-tight leading-none">
+              Hugo
+            </span>
+            <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-[var(--muted)]">
+              MUSIC
             </span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">{greeting}</h1>
-          <p className="text-sm text-[var(--muted)] mt-1">
+          <h1 className="font-display-serif text-4xl sm:text-5xl font-normal tracking-[-0.03em] leading-[0.98]">
+            {greeting}
+          </h1>
+          <p className="text-sm text-[var(--muted)] mt-2">
             Fresh waves tuned for your current mood
           </p>
         </div>
@@ -152,7 +157,7 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
       {/* Shelf 1: Jump back in (Horizontal Cards) */}
       <section aria-labelledby="shelf-jump-back-in" className="space-y-3.5">
         <div className="flex items-center justify-between">
-          <h2 id="shelf-jump-back-in" className="text-xl font-extrabold tracking-tight">
+          <h2 id="shelf-jump-back-in" className="font-display-serif text-2xl sm:text-3xl font-normal tracking-tight">
             Jump back in
           </h2>
           <span className="text-xs font-semibold text-[var(--muted)]">
@@ -213,7 +218,7 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
 
       {/* Mood Tiles */}
       <section aria-labelledby="shelf-moods" className="space-y-3.5">
-        <h2 id="shelf-moods" className="text-xl font-extrabold tracking-tight">
+        <h2 id="shelf-moods" className="font-display-serif text-2xl sm:text-3xl font-normal tracking-tight">
           Moods
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -238,7 +243,7 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
       <section aria-labelledby="shelf-picked" className="space-y-3.5">
         <div className="flex items-center gap-2">
           <Sparkles className="w-5 h-5 text-[var(--accent)]" aria-hidden="true" />
-          <h2 id="shelf-picked" className="text-xl font-extrabold tracking-tight">
+          <h2 id="shelf-picked" className="font-display-serif text-2xl sm:text-3xl font-normal tracking-tight">
             Picked for you
           </h2>
         </div>
@@ -287,7 +292,7 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
                     type="button"
                     onClick={() => addToQueue(track)}
                     aria-label={`Add ${track.title} to queue`}
-                    className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/5 transition-colors cursor-pointer"
+                    className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
                   >
                     <Plus className="w-5 h-5" aria-hidden="true" />
                   </button>
@@ -312,7 +317,7 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
 
       {/* Shelf 3: Mixes to explore */}
       <section aria-labelledby="shelf-mixes" className="space-y-3.5">
-        <h2 id="shelf-mixes" className="text-xl font-extrabold tracking-tight">
+        <h2 id="shelf-mixes" className="font-display-serif text-2xl sm:text-3xl font-normal tracking-tight">
           Mixes to explore
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">

@@ -200,7 +200,7 @@ export function NowPlayingModal() {
               />
               <div className="w-full flex items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight truncate">
+                  <h2 className="font-display-serif text-3xl sm:text-4xl font-normal tracking-tight truncate">
                     {track.title}
                   </h2>
                   <p className="text-sm sm:text-base text-[var(--muted)] truncate mt-0.5">
@@ -326,7 +326,7 @@ export function NowPlayingModal() {
                             type="button"
                             onClick={() => removeFromQueue(qTrack.id)}
                             aria-label={`Remove ${qTrack.title} from queue`}
-                            className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-red-400 hover:bg-white/5 transition-colors cursor-pointer"
+                            className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-red-500 hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" aria-hidden="true" />
                           </button>
@@ -344,7 +344,7 @@ export function NowPlayingModal() {
         {audioError && (
           <div
             role="alert"
-            className="mb-3 flex items-center justify-between gap-3 rounded-[16px] bg-red-500/15 border border-red-500/30 px-4 py-2.5 text-xs sm:text-sm text-red-200"
+            className="mb-3 flex items-center justify-between gap-3 rounded-[16px] bg-red-500/12 border border-red-500/30 px-4 py-2.5 text-xs sm:text-sm text-red-600 dark:text-red-300"
           >
             <span className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />

@@ -32,8 +32,10 @@ export function StatsScreen({ onGoToFeed }: { onGoToFeed: () => void }) {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-3xl font-extrabold tracking-tight">Stats</h1>
-        <p className="text-sm text-[var(--muted)] mt-1">
+        <h1 className="font-display-serif text-4xl sm:text-5xl font-normal tracking-[-0.03em] leading-[0.98]">
+          Stats
+        </h1>
+        <p className="text-sm text-[var(--muted)] mt-1.5">
           Your listening activity stored locally on this device
         </p>
       </header>
@@ -69,7 +71,7 @@ export function StatsScreen({ onGoToFeed }: { onGoToFeed: () => void }) {
       <section aria-labelledby="top-tracks-heading" className="space-y-3.5">
         <div className="flex items-center gap-2">
           <BarChart3 className="w-5 h-5 text-[var(--accent)]" aria-hidden="true" />
-          <h2 id="top-tracks-heading" className="text-xl font-extrabold tracking-tight">
+          <h2 id="top-tracks-heading" className="font-display-serif text-2xl sm:text-3xl font-normal tracking-tight">
             Top tracks
           </h2>
         </div>

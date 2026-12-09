@@ -41,8 +41,10 @@ export function SearchScreen({ selectedMood, onSelectMood }: SearchScreenProps) 
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-3xl font-extrabold tracking-tight">Search</h1>
-        <p className="text-sm text-[var(--muted)] mt-1">
+        <h1 className="font-display-serif text-4xl sm:text-5xl font-normal tracking-[-0.03em] leading-[0.98]">
+          Search
+        </h1>
+        <p className="text-sm text-[var(--muted)] mt-1.5">
           Filter by title, artist, lyrics, or mood
         </p>
       </header>
@@ -182,7 +184,7 @@ export function SearchScreen({ selectedMood, onSelectMood }: SearchScreenProps) 
                       type="button"
                       onClick={() => addToQueue(track)}
                       aria-label={`Add ${track.title} to queue`}
-                      className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/5 transition-colors cursor-pointer"
+                      className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
                     >
                       <Plus className="w-5 h-5" aria-hidden="true" />
                     </button>

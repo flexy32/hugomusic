@@ -20,9 +20,9 @@ import { computeAccentTokens, DEFAULT_ACCENT_HUE, resolveTheme } from '../utils/
 import { HugoLogo } from '../components/HugoLogo';
 
 const THEME_OPTIONS: { id: ThemeMode; label: string; desc: string; swatch: string }[] = [
-  { id: 'system', label: 'System', desc: 'Follow OS', swatch: 'linear-gradient(135deg, #FAF7F1 50%, #100F0F 50%)' },
-  { id: 'light', label: 'Light', desc: '#FAF7F1', swatch: '#FAF7F1' },
-  { id: 'dark', label: 'Dark', desc: '#100F0F', swatch: '#100F0F' },
+  { id: 'system', label: 'System', desc: 'Follow OS', swatch: 'linear-gradient(135deg, #FFFFFF 50%, #0A0A0A 50%)' },
+  { id: 'light', label: 'Light', desc: '#FFFFFF', swatch: '#FFFFFF' },
+  { id: 'dark', label: 'Dark', desc: '#0A0A0A', swatch: '#0A0A0A' },
   { id: 'amoled', label: 'AMOLED', desc: '#000000', swatch: '#000000' },
 ];
 
@@ -75,8 +75,10 @@ export function SettingsScreen({ onBackToWebsite }: { onBackToWebsite?: () => vo
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-3xl font-extrabold tracking-tight">Settings</h1>
-        <p className="text-sm text-[var(--muted)] mt-1">
+        <h1 className="font-display-serif text-4xl sm:text-5xl font-normal tracking-[-0.03em] leading-[0.98]">
+          Settings
+        </h1>
+        <p className="text-sm text-[var(--muted)] mt-1.5">
           Appearance, audio processing, and sleep timer
         </p>
       </header>
@@ -118,7 +120,7 @@ export function SettingsScreen({ onBackToWebsite }: { onBackToWebsite?: () => vo
                 }`}
               >
                 <span
-                  className="w-7 h-7 rounded-full border border-white/20 shrink-0"
+                  className="w-7 h-7 rounded-full border border-[var(--border)] shrink-0"
                   style={{ background: opt.swatch }}
                   aria-hidden="true"
                 />
@@ -145,7 +147,9 @@ export function SettingsScreen({ onBackToWebsite }: { onBackToWebsite?: () => vo
                 Accent Hue
               </h2>
               <p className="text-xs text-[var(--muted)]">
-                Dynamic Material color ({accentPreview.accent})
+                {accentHue < 0
+                  ? `Editorial Monochrome (${accentPreview.accent})`
+                  : `Dynamic Material color (${accentPreview.accent})`}
               </p>
             </div>
           </div>
@@ -153,11 +157,11 @@ export function SettingsScreen({ onBackToWebsite }: { onBackToWebsite?: () => vo
           <button
             type="button"
             onClick={() => setAccentHue(DEFAULT_ACCENT_HUE)}
-            aria-label="Reset accent hue to default lime"
+            aria-label="Reset accent hue to editorial monochrome"
             className="min-h-[48px] px-3.5 rounded-full bg-[var(--surface-raised)] text-xs font-bold inline-flex items-center gap-1.5 hover:bg-[var(--accent)] hover:text-[var(--on-accent)] transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            Default Lime
+            Editorial Mono
           </button>
         </div>
 
@@ -166,7 +170,7 @@ export function SettingsScreen({ onBackToWebsite }: { onBackToWebsite?: () => vo
             type="range"
             min={0}
             max={360}
-            value={accentHue}
+            value={accentHue < 0 ? 72 : accentHue}
             onChange={(e) => setAccentHue(Number(e.target.value))}
             aria-label="Accent hue slider"
             className="hugo-slider w-full rounded-full"
@@ -178,7 +182,7 @@ export function SettingsScreen({ onBackToWebsite }: { onBackToWebsite?: () => vo
           />
           <div className="flex justify-between text-[11px] font-semibold text-[var(--muted)]">
             <span>0°</span>
-            <span>Current: {accentHue}°</span>
+            <span>Current: {accentHue < 0 ? 'Monochrome' : `${accentHue}°`}</span>
             <span>360°</span>
           </div>
         </div>

@@ -37,8 +37,10 @@ export function PlaylistsScreen({ onGoToFeed }: { onGoToFeed: () => void }) {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight">Playlists</h1>
-          <p className="text-sm text-[var(--muted)] mt-1">
+          <h1 className="font-display-serif text-4xl sm:text-5xl font-normal tracking-[-0.03em] leading-[0.98]">
+            Playlists
+          </h1>
+          <p className="text-sm text-[var(--muted)] mt-1.5">
             Your liked collection and heavy rotation
           </p>
         </div>

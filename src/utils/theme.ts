@@ -1,6 +1,6 @@
 import type { ThemeMode } from '../types/music';
 
-export const DEFAULT_ACCENT_HUE = 72; // #C9FB00
+export const DEFAULT_ACCENT_HUE = -1; // Editorial Monochrome (#000000 on light, #FFFFFF on dark)
 
 function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   const sn = s / 100;
@@ -53,6 +53,20 @@ export function computeAccentTokens(hue: number, isLight: boolean): {
   onAccent: string;
   accentSoft: string;
 } {
+  if (hue < 0) {
+    return isLight
+      ? {
+          accent: '#000000',
+          onAccent: '#FFFFFF',
+          accentSoft: 'rgba(0, 0, 0, 0.06)',
+        }
+      : {
+          accent: '#FFFFFF',
+          onAccent: '#000000',
+          accentSoft: 'rgba(255, 255, 255, 0.12)',
+        };
+  }
+
   const normalizedHue = ((Math.round(hue) % 360) + 360) % 360;
 
   if (normalizedHue === DEFAULT_ACCENT_HUE && !isLight) {
@@ -106,8 +120,8 @@ export function applyThemeToDocument(mode: ThemeMode, accentHue: number): void {
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
     const bgMap = {
-      light: '#FAF7F1',
-      dark: '#100F0F',
+      light: '#FFFFFF',
+      dark: '#0A0A0A',
       amoled: '#000000',
     };
     metaTheme.setAttribute('content', bgMap[resolved]);
