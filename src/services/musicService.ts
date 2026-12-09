@@ -24,7 +24,7 @@ export const DEMO_TRACKS: Track[] = [
     artist: 'Aira Vale',
     album: 'Afterglow Signals',
     duration: 28,
-    audioUrl: '/audio/neon-tide.wav',
+    audioUrl: './audio/neon-tide.wav',
     moods: ['Night', 'Chill'],
     bpm: 92,
     artwork: {
@@ -47,7 +47,7 @@ export const DEMO_TRACKS: Track[] = [
     artist: 'Kaelen Ray',
     album: 'Quiet Telemetry',
     duration: 28,
-    audioUrl: '/audio/solaris-drift.wav',
+    audioUrl: './audio/solaris-drift.wav',
     moods: ['Focus', 'Chill'],
     bpm: 84,
     artwork: {
@@ -70,7 +70,7 @@ export const DEMO_TRACKS: Track[] = [
     artist: 'Mina Solis',
     album: 'Nocturne Tape',
     duration: 26,
-    audioUrl: '/audio/velvet-static.wav',
+    audioUrl: './audio/velvet-static.wav',
     moods: ['Night', 'Focus'],
     bpm: 88,
     artwork: {
@@ -93,7 +93,7 @@ export const DEMO_TRACKS: Track[] = [
     artist: 'Lukas Vane',
     album: 'Voltage Club',
     duration: 26,
-    audioUrl: '/audio/citrine-rush.wav',
+    audioUrl: './audio/citrine-rush.wav',
     moods: ['Energy', 'Workout'],
     bpm: 122,
     artwork: {
@@ -116,7 +116,7 @@ export const DEMO_TRACKS: Track[] = [
     artist: 'Soraia Lin',
     album: 'Daybreak Mirrors',
     duration: 30,
-    audioUrl: '/audio/glass-horizon.wav',
+    audioUrl: './audio/glass-horizon.wav',
     moods: ['Chill', 'Happy'],
     bpm: 96,
     artwork: {
@@ -139,7 +139,7 @@ export const DEMO_TRACKS: Track[] = [
     artist: 'Taro Mercer',
     album: 'Sprint Sector',
     duration: 24,
-    audioUrl: '/audio/kinetic-pulse.wav',
+    audioUrl: './audio/kinetic-pulse.wav',
     moods: ['Workout', 'Energy'],
     bpm: 128,
     artwork: {
@@ -162,7 +162,7 @@ export const DEMO_TRACKS: Track[] = [
     artist: 'Elodie Noor',
     album: 'Botanica',
     duration: 28,
-    audioUrl: '/audio/sunlit-canopy.wav',
+    audioUrl: './audio/sunlit-canopy.wav',
     moods: ['Happy', 'Chill'],
     bpm: 106,
     artwork: {
@@ -185,7 +185,7 @@ export const DEMO_TRACKS: Track[] = [
     artist: 'Rian Kove',
     album: 'Low Earth',
     duration: 30,
-    audioUrl: '/audio/midnight-orbit.wav',
+    audioUrl: './audio/midnight-orbit.wav',
     moods: ['Night', 'Energy'],
     bpm: 100,
     artwork: {
@@ -208,7 +208,7 @@ export const DEMO_TRACKS: Track[] = [
     artist: 'Yabesh',
     album: 'Single · Demo Preview',
     duration: 28,
-    audioUrl: '/audio/attinchey.wav',
+    audioUrl: './audio/attinchey.wav',
     moods: ['Chill', 'Happy', 'Night'],
     bpm: 104,
     artwork: {

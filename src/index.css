@@ -1,12 +1,5 @@
 @import "tailwindcss";
-
-@font-face {
-  font-family: "Google Sans Flex";
-  src: url("/fonts/google_sans_flex.ttf") format("truetype");
-  font-weight: 400 800;
-  font-style: normal;
-  font-display: swap;
-}
+@import "./styles/theme.css";
 
 :root {
   --bg: #100F0F;

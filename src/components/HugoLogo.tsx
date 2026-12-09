@@ -6,7 +6,7 @@ interface HugoLogoProps {
 export function HugoLogo({ size = 36, className = '' }: HugoLogoProps) {
   return (
     <img
-      src="/hugo-logo.jpg"
+      src="./hugo-logo.jpg"
       alt="Hugo Music logo"
       width={size}
       height={size}
