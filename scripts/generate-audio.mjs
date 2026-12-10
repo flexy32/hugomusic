@@ -410,6 +410,19 @@ const tracks = [
     melody: [71, 74, 78, 83, 79, 76, 74, 71, 74, 78, 81, 86, 81, 78, 76, 73],
     style: 'pulse',
   },
+  {
+    filename: 'kasari.wav',
+    durationSec: 28,
+    bpm: 90,
+    chords: [
+      [45, 52, 57, 60],
+      [41, 48, 53, 57],
+      [48, 55, 60, 64],
+      [43, 50, 55, 59],
+    ],
+    melody: [69, 72, 76, 74, 72, 69, 67, 69, 72, 76, 79, 76, 74, 72, 71, 69],
+    style: 'ambient',
+  },
 ];
 
 for (const track of tracks) {

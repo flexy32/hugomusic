@@ -573,9 +573,9 @@ export const DEMO_TRACKS: Track[] = [
     id: 'kasari',
     title: 'Kasari',
     artist: 'Yabesh Thapa',
-    album: 'Single',
-    duration: 240,
-    audioUrl: './audio/kasari.mp3',
+    album: 'Single · Demo Preview',
+    duration: 28,
+    audioUrl: './audio/kasari.wav',
     moods: ['Chill', 'Night'],
     bpm: 90,
     artwork: {
