@@ -1071,49 +1071,6 @@ export function LabGalleryScreen() {
             {isGridMode ? 'STRIP' : 'LIST/GRID'}
           </button>
         </div>
-
-        {/* Centre VZX Line-Art Logo */}
-        <div className="flex items-center justify-center" aria-label="VZX Logo">
-          <svg
-            width="54"
-            height="22"
-            viewBox="0 0 64 24"
-            fill="none"
-            className="text-white/90"
-            aria-hidden="true"
-          >
-            <path
-              d="M3 4L12 20L21 4M26 4H40L26 20H40M45 4L61 20M61 4L45 20"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="square"
-              strokeLinejoin="miter"
-            />
-          </svg>
-        </div>
-
-        <div className="flex items-center gap-3 sm:gap-6">
-          <button
-            type="button"
-            onClick={() => {
-              playBlip(560, 0.05);
-              showToast('VEKTOR LAB // Creative-Code Studio integrated in Hugo Music');
-            }}
-            className="hidden min-[760px]:inline-block hover:text-cyan-300 transition-colors cursor-pointer"
-          >
-            ABOUT
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playBlip(620, 0.05);
-              showToast('CONTACT // hello@vektorlab.studio');
-            }}
-            className="hover:text-cyan-300 transition-colors cursor-pointer"
-          >
-            LET&apos;S TALK
-          </button>
-        </div>
       </header>
 
       {/* Toast Notification */}

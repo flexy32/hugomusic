@@ -241,7 +241,7 @@ export function LandingPage({ onLaunchPlayer, onLaunchLab }: LandingPageProps) {
                 onClick={onLaunchLab}
                 className={`text-xs font-semibold tracking-[0.14em] uppercase px-3 py-1.5 rounded-full border border-black/15 bg-black/5 hover:bg-black hover:text-white transition-colors cursor-pointer ${focusRingClass}`}
               >
-                VEKTOR LAB
+                Explore
               </button>
             )}
           </nav>
@@ -295,7 +295,7 @@ export function LandingPage({ onLaunchPlayer, onLaunchLab }: LandingPageProps) {
                 }}
                 className={`w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold text-black hover:bg-black/5 cursor-pointer ${focusRingClass}`}
               >
-                VEKTOR LAB
+                Explore
               </button>
             )}
             <button
@@ -322,7 +322,7 @@ export function LandingPage({ onLaunchPlayer, onLaunchLab }: LandingPageProps) {
 
         <p className="text-[15px] sm:text-lg text-[#5E5E5E] max-w-2xl mx-auto mt-8 leading-relaxed animate-fade-rise-delay">
           Synced lyrics, a live 5-band equalizer, and smooth transitions for Android and the web.
-          Built on LastWave (GPL-3.0) so your listening stays calm, clear, and ad-free.
+          Designed so your listening stays calm, clear, and ad-free.
         </p>
 
         <div className="mt-10 flex flex-col items-center gap-5 animate-fade-rise-delay-2 w-full">
@@ -612,16 +612,12 @@ export function LandingPage({ onLaunchPlayer, onLaunchLab }: LandingPageProps) {
             {activePanel === 'install' && (
               <div className="space-y-4 text-sm text-[#5E5E5E]">
                 <p>
-                  Standalone Android APK (version 4.2.2, Android 7.0+) inspired by the open-source
-                  LastWave player under GPL-3.0.
+                  Standalone Android APK (version 4.2.2, Android 7.0+) for distraction-free mobile
+                  listening alongside the Hugo Music Web Player.
                 </p>
                 <ol className="list-decimal pl-5 space-y-1.5 text-xs sm:text-sm">
                   <li>Download the APK from GitHub Releases to your Android phone.</li>
                   <li>Open the file and allow installs from your browser or file manager.</li>
-                  <li>
-                    Remove any official LastWave build first if prompted (Hugo Music uses an
-                    independent signing key).
-                  </li>
                   <li>Launch Hugo Music and enjoy.</li>
                 </ol>
                 <div className="flex flex-wrap gap-3 pt-2">
@@ -648,9 +644,9 @@ export function LandingPage({ onLaunchPlayer, onLaunchLab }: LandingPageProps) {
             {activePanel === 'about' && (
               <div className="space-y-4 text-sm text-[#5E5E5E]">
                 <p>
-                  Hugo Music is an open-source web and Android audio player inspired by and
-                  crediting the original <strong className="text-black">LastWave-Native</strong>{' '}
-                  project (GPL-3.0).
+                  Hugo Music is an open-source web and Android audio player built for calm,
+                  distraction-free listening with synced lyrics and a live 5-band Web Audio
+                  equalizer.
                 </p>
                 <div className="rounded-2xl bg-[#FAFAFA] border border-black/10 p-4 space-y-2 text-xs">
                   <div>
@@ -674,9 +670,8 @@ export function LandingPage({ onLaunchPlayer, onLaunchLab }: LandingPageProps) {
                     </a>
                   </div>
                   <div>
-                    <span className="font-medium text-black">Credits &amp; License:</span>{' '}
-                    Inspired by the original LastWave-Native project (GPL-3.0). Not affiliated
-                    with LastWave authors, YouTube, or Spotify.
+                    <span className="font-medium text-black">License:</span>{' '}
+                    Open-source software released under the GPL-3.0 license.
                   </div>
                 </div>
               </div>
@@ -747,15 +742,7 @@ export function LandingPage({ onLaunchPlayer, onLaunchLab }: LandingPageProps) {
             className="underline decoration-1 underline-offset-2 hover:decoration-2 focus-visible:decoration-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-black rounded-xs"
           >
             GitHub
-          </a>{' '}
-          ·{' '}
-          <button
-            type="button"
-            onClick={() => openPanel('about')}
-            className="underline decoration-1 underline-offset-2 hover:decoration-2 focus-visible:decoration-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-black rounded-xs cursor-pointer"
-          >
-            LastWave-Native Credits
-          </button>
+          </a>
         </p>
       </footer>
     </div>

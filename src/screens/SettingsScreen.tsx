@@ -385,10 +385,10 @@ export function SettingsScreen({ onBackToWebsite }: { onBackToWebsite?: () => vo
         <div className="rounded-[18px] bg-[var(--surface-raised)]/65 p-4 text-sm text-[var(--muted)] leading-relaxed flex items-start gap-2.5">
           <Info className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" aria-hidden="true" />
           <div>
-            Visual style and player experience inspired by and crediting the original{' '}
-            <strong className="text-[var(--text)]">LastWave-Native</strong> project, open-source
-            music player software released under the{' '}
-            <strong className="text-[var(--text)]">GPL-3.0</strong> license.
+            <strong className="text-[var(--text)]">Hugo Music</strong> is a distraction-free web and
+            Android music player featuring 24 curated tracks across 8 editorial mixes, synced lyrics,
+            a live 5-band Web Audio equalizer, smooth crossfades, dynamic album-art theming, and an
+            interactive WebGL Explore gallery—all installable as an offline-ready PWA.
           </div>
         </div>
 
