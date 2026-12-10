@@ -11,11 +11,3 @@ export function getGreeting(date = new Date()): string {
   if (hour < 18) return 'Good afternoon';
   return 'Good evening';
 }
-
-export function formatMinutes(seconds: number): string {
-  const mins = seconds / 60;
-  if (mins < 1) {
-    return `${Math.round(seconds)}s`;
-  }
-  return `${mins.toFixed(1)} min`;
-}

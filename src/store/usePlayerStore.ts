@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { NavTab, RepeatMode, ThemeMode, Track } from '../types/music';
+import type { CustomPlaylist, NavTab, RepeatMode, ThemeMode, Track } from '../types/music';
 import { DEFAULT_ACCENT_HUE } from '../utils/theme';
 
 export const EQ_FREQUENCIES = [60, 250, 1000, 4000, 12000] as const;
@@ -35,13 +35,18 @@ interface PlayerState {
   shuffle: boolean;
   repeat: RepeatMode;
   seekRequest: number | null;
+  crossfadeSeconds: number;
 
   // Persisted preferences & user stats
   theme: ThemeMode;
   accentHue: number;
+  dynamicArtTheme: boolean;
   likedIds: string[];
+  recentTrackIds: string[];
+  customPlaylists: CustomPlaylist[];
   playCounts: Record<string, number>;
   secondsListened: number;
+  weeklyActivity: Record<string, number>;
   volume: number;
   eqBands: number[];
   eqEnabled: boolean;
@@ -66,20 +71,28 @@ interface PlayerState {
   nextTrack: (fromEnded?: boolean) => void;
   previousTrack: () => void;
   addToQueue: (track: Track) => void;
+  playNext: (track: Track) => void;
+  reorderQueue: (fromIndex: number, toIndex: number) => void;
   removeFromQueue: (trackId: string) => void;
 
   toggleShuffle: () => void;
   cycleRepeat: () => void;
   toggleLike: (trackId: string) => void;
+  createPlaylist: (name: string) => void;
+  deletePlaylist: (playlistId: string) => void;
+  addTrackToPlaylist: (playlistId: string, trackId: string) => void;
+  removeTrackFromPlaylist: (playlistId: string, trackId: string) => void;
   recordPlay: (trackId: string) => void;
   addListenedSeconds: (delta: number) => void;
 
   setTheme: (theme: ThemeMode) => void;
   setAccentHue: (hue: number) => void;
+  setDynamicArtTheme: (enabled: boolean) => void;
   setVolume: (volume: number) => void;
   setEqBand: (index: number, gain: number) => void;
   setEqPreset: (presetName: string) => void;
   setEqEnabled: (enabled: boolean) => void;
+  setCrossfadeSeconds: (seconds: number) => void;
   setSleepTimer: (minutes: number | null) => void;
   clearSleepTimer: () => void;
 }
@@ -104,12 +117,17 @@ export const usePlayerStore = create<PlayerState>()(
       shuffle: false,
       repeat: 'off',
       seekRequest: null,
+      crossfadeSeconds: 0,
 
       theme: 'light',
       accentHue: DEFAULT_ACCENT_HUE,
+      dynamicArtTheme: true,
       likedIds: [],
+      recentTrackIds: [],
+      customPlaylists: [],
       playCounts: {},
       secondsListened: 0,
+      weeklyActivity: {},
       volume: 0.85,
       eqBands: [0, 0, 0, 0, 0],
       eqEnabled: true,
@@ -144,6 +162,10 @@ export const usePlayerStore = create<PlayerState>()(
         const inQueue = queue.some((t) => t.id === track.id);
         const finalQueue = inQueue ? queue : [track, ...queue];
         const prevCount = state.playCounts[track.id] ?? 0;
+        const recentTrackIds = [
+          track.id,
+          ...state.recentTrackIds.filter((id) => id !== track.id),
+        ].slice(0, 10);
 
         set({
           queue: finalQueue,
@@ -152,6 +174,7 @@ export const usePlayerStore = create<PlayerState>()(
           currentTime: 0,
           duration: track.duration,
           audioError: null,
+          recentTrackIds,
           playCounts: {
             ...state.playCounts,
             [track.id]: prevCount + 1,
@@ -213,12 +236,17 @@ export const usePlayerStore = create<PlayerState>()(
 
         const target = list[nextIdx];
         if (!target) return;
+        const recentTrackIds = [
+          target.id,
+          ...get().recentTrackIds.filter((id) => id !== target.id),
+        ].slice(0, 10);
         set({
           currentTrackId: target.id,
           currentTime: 0,
           duration: target.duration,
           isPlaying: true,
           audioError: null,
+          recentTrackIds,
           playCounts: {
             ...playCounts,
             [target.id]: (playCounts[target.id] ?? 0) + 1,
@@ -238,12 +266,17 @@ export const usePlayerStore = create<PlayerState>()(
         const prevIdx = currentIdx <= 0 ? list.length - 1 : currentIdx - 1;
         const target = list[prevIdx];
         if (!target) return;
+        const recentTrackIds = [
+          target.id,
+          ...get().recentTrackIds.filter((id) => id !== target.id),
+        ].slice(0, 10);
         set({
           currentTrackId: target.id,
           currentTime: 0,
           duration: target.duration,
           isPlaying: true,
           audioError: null,
+          recentTrackIds,
           playCounts: {
             ...playCounts,
             [target.id]: (playCounts[target.id] ?? 0) + 1,
@@ -255,6 +288,33 @@ export const usePlayerStore = create<PlayerState>()(
         set((state) => {
           if (state.queue.some((t) => t.id === track.id)) return state;
           return { queue: [...state.queue, track] };
+        }),
+
+      playNext: (track) =>
+        set((state) => {
+          const base = state.queue.length > 0 ? [...state.queue] : [...state.tracks];
+          const filtered = base.filter((t) => t.id !== track.id);
+          const currentIdx = filtered.findIndex((t) => t.id === state.currentTrackId);
+          const insertIdx = currentIdx >= 0 ? currentIdx + 1 : 0;
+          filtered.splice(insertIdx, 0, track);
+          return { queue: filtered };
+        }),
+
+      reorderQueue: (fromIndex, toIndex) =>
+        set((state) => {
+          if (
+            fromIndex === toIndex ||
+            fromIndex < 0 ||
+            toIndex < 0 ||
+            fromIndex >= state.queue.length ||
+            toIndex >= state.queue.length
+          ) {
+            return state;
+          }
+          const next = [...state.queue];
+          const [moved] = next.splice(fromIndex, 1);
+          next.splice(toIndex, 0, moved);
+          return { queue: next };
         }),
 
       removeFromQueue: (trackId) =>
@@ -279,6 +339,42 @@ export const usePlayerStore = create<PlayerState>()(
           };
         }),
 
+      createPlaylist: (name) =>
+        set((state) => {
+          const trimmed = name.trim();
+          if (!trimmed) return state;
+          const newPlaylist: CustomPlaylist = {
+            id: `pl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+            name: trimmed,
+            trackIds: [],
+            createdAt: Date.now(),
+          };
+          return { customPlaylists: [newPlaylist, ...state.customPlaylists] };
+        }),
+
+      deletePlaylist: (playlistId) =>
+        set((state) => ({
+          customPlaylists: state.customPlaylists.filter((p) => p.id !== playlistId),
+        })),
+
+      addTrackToPlaylist: (playlistId, trackId) =>
+        set((state) => ({
+          customPlaylists: state.customPlaylists.map((p) =>
+            p.id === playlistId && !p.trackIds.includes(trackId)
+              ? { ...p, trackIds: [...p.trackIds, trackId] }
+              : p
+          ),
+        })),
+
+      removeTrackFromPlaylist: (playlistId, trackId) =>
+        set((state) => ({
+          customPlaylists: state.customPlaylists.map((p) =>
+            p.id === playlistId
+              ? { ...p, trackIds: p.trackIds.filter((id) => id !== trackId) }
+              : p
+          ),
+        })),
+
       recordPlay: (trackId) =>
         set((state) => ({
           playCounts: {
@@ -288,12 +384,20 @@ export const usePlayerStore = create<PlayerState>()(
         })),
 
       addListenedSeconds: (delta) =>
-        set((state) => ({
-          secondsListened: state.secondsListened + delta,
-        })),
+        set((state) => {
+          const today = new Date().toISOString().slice(0, 10);
+          return {
+            secondsListened: state.secondsListened + delta,
+            weeklyActivity: {
+              ...state.weeklyActivity,
+              [today]: (state.weeklyActivity[today] ?? 0) + delta,
+            },
+          };
+        }),
 
       setTheme: (theme) => set({ theme }),
       setAccentHue: (accentHue) => set({ accentHue }),
+      setDynamicArtTheme: (dynamicArtTheme) => set({ dynamicArtTheme }),
       setVolume: (volume) => set({ volume: Math.max(0, Math.min(1, volume)) }),
 
       setEqBand: (index, gain) =>
@@ -310,6 +414,8 @@ export const usePlayerStore = create<PlayerState>()(
       },
 
       setEqEnabled: (eqEnabled) => set({ eqEnabled }),
+      setCrossfadeSeconds: (crossfadeSeconds) =>
+        set({ crossfadeSeconds: Math.max(0, Math.min(8, crossfadeSeconds)) }),
 
       setSleepTimer: (minutes) => {
         if (!minutes) {
@@ -330,15 +436,22 @@ export const usePlayerStore = create<PlayerState>()(
       partialize: (state) => ({
         theme: state.theme,
         accentHue: state.accentHue,
+        dynamicArtTheme: state.dynamicArtTheme,
         likedIds: state.likedIds,
+        recentTrackIds: state.recentTrackIds,
+        customPlaylists: state.customPlaylists,
+        currentTrackId: state.currentTrackId,
+        currentTime: state.currentTime,
         playCounts: state.playCounts,
         secondsListened: state.secondsListened,
+        weeklyActivity: state.weeklyActivity,
         volume: state.volume,
         eqBands: state.eqBands,
         eqEnabled: state.eqEnabled,
         eqPreset: state.eqPreset,
         shuffle: state.shuffle,
         repeat: state.repeat,
+        crossfadeSeconds: state.crossfadeSeconds,
       }),
     }
   )

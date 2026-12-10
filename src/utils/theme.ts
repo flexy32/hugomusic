@@ -69,22 +69,6 @@ export function computeAccentTokens(hue: number, isLight: boolean): {
 
   const normalizedHue = ((Math.round(hue) % 360) + 360) % 360;
 
-  if (normalizedHue === DEFAULT_ACCENT_HUE && !isLight) {
-    return {
-      accent: '#C9FB00',
-      onAccent: '#012226',
-      accentSoft: 'rgba(201, 251, 0, 0.14)',
-    };
-  }
-
-  if (normalizedHue === DEFAULT_ACCENT_HUE && isLight) {
-    return {
-      accent: '#C9FB00',
-      onAccent: '#012226',
-      accentSoft: 'rgba(155, 198, 0, 0.22)',
-    };
-  }
-
   const saturation = isLight ? 88 : 95;
   const lightness = isLight ? 46 : 56;
   const [r, g, b] = hslToRgb(normalizedHue, saturation, lightness);
@@ -104,6 +88,31 @@ export function resolveTheme(mode: ThemeMode): 'light' | 'dark' | 'amoled' {
     return 'dark';
   }
   return mode;
+}
+
+function rgbToHue(r: number, g: number, b: number): number {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const delta = max - min;
+  if (delta === 0) return 240;
+  let h = 0;
+  if (max === rn) h = ((gn - bn) / delta) % 6;
+  else if (max === gn) h = (bn - rn) / delta + 2;
+  else h = (rn - gn) / delta + 4;
+  return Math.round((h * 60 + 360) % 360);
+}
+
+export function extractHueFromGradient(gradient: string): number | null {
+  const match = gradient.match(/#([0-9a-fA-F]{6})/);
+  if (!match) return null;
+  const hex = match[1];
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  return rgbToHue(r, g, b);
 }
 
 export function applyThemeToDocument(mode: ThemeMode, accentHue: number): void {

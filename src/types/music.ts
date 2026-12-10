@@ -50,3 +50,10 @@ export interface EqBand {
   label: string;
   gain: number; // -12 to +12 dB
 }
+
+export interface CustomPlaylist {
+  id: string;
+  name: string;
+  trackIds: string[];
+  createdAt: number;
+}

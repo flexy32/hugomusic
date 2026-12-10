@@ -5,24 +5,32 @@ export function useAudioEngine() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ctxRef = useRef<AudioContext | null>(null);
   const filtersRef = useRef<BiquadFilterNode[]>([]);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const gainNodeRef = useRef<GainNode | null>(null);
   const sourceAttachedRef = useRef(false);
   const lastTrackUrlRef = useRef<string | null>(null);
+  const preloadAudioRef = useRef<HTMLAudioElement | null>(null);
   const lastTickTimeRef = useRef<number | null>(null);
+  const crossfadeTriggeredRef = useRef(false);
 
   const tracks = usePlayerStore((s) => s.tracks);
+  const queue = usePlayerStore((s) => s.queue);
   const currentTrackId = usePlayerStore((s) => s.currentTrackId);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const volume = usePlayerStore((s) => s.volume);
   const eqBands = usePlayerStore((s) => s.eqBands);
   const eqEnabled = usePlayerStore((s) => s.eqEnabled);
   const seekRequest = usePlayerStore((s) => s.seekRequest);
+  const crossfadeSeconds = usePlayerStore((s) => s.crossfadeSeconds);
   const sleepTimerEndsAt = usePlayerStore((s) => s.sleepTimerEndsAt);
 
   const setProgress = usePlayerStore((s) => s.setProgress);
   const clearSeekRequest = usePlayerStore((s) => s.clearSeekRequest);
   const setAudioStatus = usePlayerStore((s) => s.setAudioStatus);
   const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
+  const requestSeek = usePlayerStore((s) => s.requestSeek);
   const nextTrack = usePlayerStore((s) => s.nextTrack);
+  const previousTrack = usePlayerStore((s) => s.previousTrack);
   const addListenedSeconds = usePlayerStore((s) => s.addListenedSeconds);
   const clearSleepTimer = usePlayerStore((s) => s.clearSleepTimer);
 
@@ -64,14 +72,25 @@ export function useAudioEngine() {
           return filter;
         });
 
+        const gainNode = ctx.createGain();
+        gainNode.gain.value = 1;
+
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 128;
+        analyser.smoothingTimeConstant = 0.8;
+
         let node: AudioNode = source;
         for (const filter of filters) {
           node.connect(filter);
           node = filter;
         }
-        node.connect(ctx.destination);
+        node.connect(gainNode);
+        gainNode.connect(analyser);
+        analyser.connect(ctx.destination);
 
         filtersRef.current = filters;
+        gainNodeRef.current = gainNode;
+        analyserRef.current = analyser;
         sourceAttachedRef.current = true;
       } catch {
         // Fallback: HTML5 audio continues playing directly without Web Audio graph
@@ -87,6 +106,10 @@ export function useAudioEngine() {
     audioRef.current = audio;
 
     const handleLoadedMetadata = () => {
+      const savedTime = usePlayerStore.getState().currentTime;
+      if (savedTime > 0 && savedTime < (audio.duration || Infinity) && audio.currentTime < 0.5) {
+        audio.currentTime = savedTime;
+      }
       setProgress(audio.currentTime, audio.duration);
       setAudioStatus(false, null);
     };
@@ -101,6 +124,29 @@ export function useAudioEngine() {
         }
       }
       lastTickTimeRef.current = audio.paused ? null : now;
+
+      // Optional crossfade transition near track end
+      const cf = usePlayerStore.getState().crossfadeSeconds;
+      if (
+        cf > 0 &&
+        !audio.paused &&
+        Number.isFinite(audio.duration) &&
+        audio.duration > cf + 1
+      ) {
+        const remaining = audio.duration - audio.currentTime;
+        if (remaining <= cf && remaining > 0.15) {
+          const ratio = Math.max(0.05, remaining / cf);
+          if (gainNodeRef.current) {
+            gainNodeRef.current.gain.value = ratio;
+          } else {
+            audio.volume = usePlayerStore.getState().volume * ratio;
+          }
+          if (remaining <= 0.35 && !crossfadeTriggeredRef.current) {
+            crossfadeTriggeredRef.current = true;
+            nextTrack(true);
+          }
+        }
+      }
     };
 
     const handleWaiting = () => {
@@ -165,15 +211,30 @@ export function useAudioEngine() {
     const trackChanged = lastTrackUrlRef.current !== currentTrack.audioUrl;
     if (trackChanged) {
       lastTrackUrlRef.current = currentTrack.audioUrl;
+      crossfadeTriggeredRef.current = false;
       audio.src = currentTrack.audioUrl;
       audio.load();
       setAudioStatus(true, null);
+
+      // Smooth fade-in when crossfade is enabled
+      if (crossfadeSeconds > 0 && gainNodeRef.current && ctxRef.current) {
+        const now = ctxRef.current.currentTime;
+        gainNodeRef.current.gain.cancelScheduledValues(now);
+        gainNodeRef.current.gain.setValueAtTime(0.05, now);
+        gainNodeRef.current.gain.linearRampToValueAtTime(1, now + Math.min(crossfadeSeconds, 1.5));
+      } else if (gainNodeRef.current) {
+        gainNodeRef.current.gain.value = 1;
+      }
+      audio.volume = volume;
     }
 
     if (isPlaying) {
       void ensureWebAudioChain(audio).then(() => {
-        audio.play().catch(() => {
+        audio.play().catch((err: unknown) => {
           setIsPlaying(false);
+          if (!(err instanceof DOMException && err.name === 'AbortError')) {
+            setAudioStatus(false, 'Unable to load or play this track. Tap Retry to try again.');
+          }
         });
       });
     } else {
@@ -217,5 +278,83 @@ export function useAudioEngine() {
     return () => window.clearInterval(interval);
   }, [sleepTimerEndsAt, setIsPlaying, clearSleepTimer]);
 
-  return { currentTrack };
+  // Preload the next track in queue for gapless transitions
+  useEffect(() => {
+    if (typeof Audio === 'undefined' || !currentTrack) return;
+    const list = queue.length > 0 ? queue : tracks;
+    if (list.length <= 1) return;
+    const idx = list.findIndex((t) => t.id === currentTrack.id);
+    const next = list[(idx + 1) % list.length];
+    if (!next || next.audioUrl === currentTrack.audioUrl) return;
+    if (!preloadAudioRef.current) {
+      preloadAudioRef.current = new Audio();
+      preloadAudioRef.current.preload = 'auto';
+    }
+    if (preloadAudioRef.current.src !== new URL(next.audioUrl, window.location.href).href) {
+      preloadAudioRef.current.src = next.audioUrl;
+      preloadAudioRef.current.load();
+    }
+  }, [currentTrack, queue, tracks]);
+
+  // Media Session API integration for lock-screen and media keys
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !currentTrack) {
+      return;
+    }
+    const ms = navigator.mediaSession;
+    if (typeof MediaMetadata !== 'undefined') {
+      ms.metadata = new MediaMetadata({
+        title: currentTrack.title,
+        artist: currentTrack.artist,
+        album: currentTrack.album,
+        artwork: [
+          {
+            src: './hugo-logo.jpg',
+            sizes: '256x256',
+            type: 'image/jpeg',
+          },
+        ],
+      });
+    }
+    ms.playbackState = isPlaying ? 'playing' : 'paused';
+
+    const setHandler = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+      try {
+        ms.setActionHandler(action, handler);
+      } catch {
+        // Unsupported action in this browser
+      }
+    };
+
+    setHandler('play', () => setIsPlaying(true));
+    setHandler('pause', () => setIsPlaying(false));
+    setHandler('previoustrack', () => previousTrack());
+    setHandler('nexttrack', () => nextTrack(false));
+    setHandler('seekto', (details) => {
+      if (typeof details.seekTime === 'number') {
+        requestSeek(details.seekTime);
+      }
+    });
+    setHandler('seekbackward', (details) => {
+      const cur = audioRef.current?.currentTime ?? 0;
+      requestSeek(Math.max(0, cur - (details.seekOffset ?? 10)));
+    });
+    setHandler('seekforward', (details) => {
+      const cur = audioRef.current?.currentTime ?? 0;
+      const dur = audioRef.current?.duration ?? currentTrack.duration;
+      requestSeek(Math.min(dur, cur + (details.seekOffset ?? 10)));
+    });
+
+    return () => {
+      setHandler('play', null);
+      setHandler('pause', null);
+      setHandler('previoustrack', null);
+      setHandler('nexttrack', null);
+      setHandler('seekto', null);
+      setHandler('seekbackward', null);
+      setHandler('seekforward', null);
+    };
+  }, [currentTrack, isPlaying, nextTrack, previousTrack, requestSeek, setIsPlaying]);
+
+  return { currentTrack, analyserRef };
 }

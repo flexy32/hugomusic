@@ -7,6 +7,7 @@ export function StatsScreen({ onGoToFeed }: { onGoToFeed: () => void }) {
   const tracks = usePlayerStore((s) => s.tracks);
   const playCounts = usePlayerStore((s) => s.playCounts);
   const secondsListened = usePlayerStore((s) => s.secondsListened);
+  const weeklyActivity = usePlayerStore((s) => s.weeklyActivity);
   const currentTrackId = usePlayerStore((s) => s.currentTrackId);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const playTrack = usePlayerStore((s) => s.playTrack);
@@ -28,6 +29,22 @@ export function StatsScreen({ onGoToFeed }: { onGoToFeed: () => void }) {
   );
 
   const maxPlays = topTracks[0]?.plays ?? 1;
+
+  const weekDays = useMemo(() => {
+    const days: { key: string; label: string; minutes: number }[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const key = d.toISOString().slice(0, 10);
+      const label = d.toLocaleDateString(undefined, { weekday: 'short' });
+      const mins = (weeklyActivity[key] ?? 0) / 60;
+      days.push({ key, label, minutes: mins });
+    }
+    return days;
+  }, [weeklyActivity]);
+
+  const maxWeekMinutes = Math.max(1, ...weekDays.map((d) => d.minutes));
+  const totalWeekMinutes = weekDays.reduce((s, d) => s + d.minutes, 0);
 
   return (
     <div className="space-y-6">
@@ -66,6 +83,41 @@ export function StatsScreen({ onGoToFeed }: { onGoToFeed: () => void }) {
           </div>
         </div>
       </div>
+
+      {/* Your Week in Music */}
+      <section aria-labelledby="week-in-music-heading" className="space-y-3.5">
+        <div className="flex items-center justify-between">
+          <h2 id="week-in-music-heading" className="font-display-serif text-2xl sm:text-3xl font-normal tracking-tight">
+            Your week in music
+          </h2>
+          <span className="text-xs font-bold text-[var(--accent)] tabular-nums">
+            {totalWeekMinutes.toFixed(1)} min this week
+          </span>
+        </div>
+        <div className="rounded-[24px] bg-[var(--surface)] border border-[var(--border)] p-5">
+          <div className="grid grid-cols-7 gap-2 items-end h-28">
+            {weekDays.map((day) => {
+              const pct = day.minutes > 0 ? Math.max(12, Math.round((day.minutes / maxWeekMinutes) * 100)) : 6;
+              return (
+                <div key={day.key} className="flex flex-col items-center gap-1.5 h-full justify-end">
+                  <span className="text-[10px] font-bold text-[var(--muted)] tabular-nums">
+                    {day.minutes > 0 ? `${day.minutes.toFixed(1)}m` : '0'}
+                  </span>
+                  <div className="w-full max-w-[28px] flex-1 flex items-end">
+                    <div
+                      className={`w-full rounded-t-lg transition-all duration-500 ${
+                        day.minutes > 0 ? 'bg-[var(--accent)]' : 'bg-[var(--surface-raised)]'
+                      }`}
+                      style={{ height: `${pct}%` }}
+                    />
+                  </div>
+                  <span className="text-[11px] font-semibold text-[var(--muted)]">{day.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
 
       {/* Top Tracks with Bars */}
       <section aria-labelledby="top-tracks-heading" className="space-y-3.5">

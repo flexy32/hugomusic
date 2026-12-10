@@ -2,7 +2,6 @@ import type { HomeShelves, Mix, MoodId, Track } from '../types/music';
 
 export interface IMusicService {
   getTracks(): Promise<Track[]>;
-  getTrackById(id: string): Promise<Track | undefined>;
   searchTracks(query: string, mood?: MoodId | null): Promise<Track[]>;
   getHomeShelves(): Promise<HomeShelves>;
   getMixTracks(mixId: string): Promise<Track[]>;
@@ -230,7 +229,7 @@ export const DEMO_TRACKS: Track[] = [
 export const DEMO_MIXES: Mix[] = [
   {
     id: 'mix-after-hours',
-    title: 'After Hours Drift',
+    title: 'Late Night',
     subtitle: 'Midnight synths & coastal neon',
     mood: 'Night',
     trackIds: ['neon-tide', 'velvet-static', 'midnight-orbit'],
@@ -238,7 +237,7 @@ export const DEMO_MIXES: Mix[] = [
   },
   {
     id: 'mix-deep-focus',
-    title: 'Deep Focus Flow',
+    title: 'Study Focus',
     subtitle: 'Steady pulse, zero distractions',
     mood: 'Focus',
     trackIds: ['solaris-drift', 'velvet-static', 'glass-horizon'],
@@ -246,15 +245,15 @@ export const DEMO_MIXES: Mix[] = [
   },
   {
     id: 'mix-lime-voltage',
-    title: 'Lime Voltage',
-    subtitle: 'High-BPM drive for movement',
+    title: 'Workout Drive',
+    subtitle: 'High-BPM pulse for movement',
     mood: 'Workout',
     trackIds: ['citrine-rush', 'kinetic-pulse', 'midnight-orbit'],
     gradient: 'linear-gradient(135deg, #3b4f07 0%, #182106 60%, #c9fb00 100%)',
   },
   {
     id: 'mix-golden-hour',
-    title: 'Golden Hour Lounge',
+    title: 'Morning Warmup',
     subtitle: 'Warm chords & open-air shimmer',
     mood: 'Happy',
     trackIds: ['sunlit-canopy', 'glass-horizon', 'solaris-drift'],
@@ -265,27 +264,13 @@ export const DEMO_MIXES: Mix[] = [
 const SIMULATED_DELAY_MS = 160;
 
 class DemoMusicService implements IMusicService {
-  private forceError = false;
-
-  setSimulateError(enabled: boolean) {
-    this.forceError = enabled;
-  }
-
   private async wait() {
     await new Promise((resolve) => setTimeout(resolve, SIMULATED_DELAY_MS));
-    if (this.forceError) {
-      throw new Error('Could not reach the music catalog service.');
-    }
   }
 
   async getTracks(): Promise<Track[]> {
     await this.wait();
     return DEMO_TRACKS;
-  }
-
-  async getTrackById(id: string): Promise<Track | undefined> {
-    await this.wait();
-    return DEMO_TRACKS.find((track) => track.id === id);
   }
 
   async searchTracks(query: string, mood?: MoodId | null): Promise<Track[]> {

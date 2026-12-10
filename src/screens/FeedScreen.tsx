@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Heart, Play, Plus, RefreshCw, Shuffle, Sparkles } from 'lucide-react';
+import { AlertTriangle, Heart, ListStart, Moon, Play, Plus, RefreshCw, Shuffle, Sparkles, Sun } from 'lucide-react';
 import { MOODS, musicService } from '../services/musicService';
 import { usePlayerStore } from '../store/usePlayerStore';
 import type { HomeShelves, MoodId, Track } from '../types/music';
 import { formatTime, getGreeting } from '../utils/format';
+import { resolveTheme } from '../utils/theme';
 import { TrackArtworkCard } from '../components/TrackArtworkCard';
 import { HugoLogo } from '../components/HugoLogo';
 
@@ -22,12 +23,18 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
   const libraryError = usePlayerStore((s) => s.libraryError);
   const tracks = usePlayerStore((s) => s.tracks);
   const currentTrackId = usePlayerStore((s) => s.currentTrackId);
+  const currentTime = usePlayerStore((s) => s.currentTime);
+  const recentTrackIds = usePlayerStore((s) => s.recentTrackIds);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const likedIds = usePlayerStore((s) => s.likedIds);
 
   const playTrack = usePlayerStore((s) => s.playTrack);
   const toggleLike = usePlayerStore((s) => s.toggleLike);
   const addToQueue = usePlayerStore((s) => s.addToQueue);
+  const playNext = usePlayerStore((s) => s.playNext);
+  const theme = usePlayerStore((s) => s.theme);
+  const setTheme = usePlayerStore((s) => s.setTheme);
+  const isLightTheme = resolveTheme(theme) === 'light';
 
   const loadShelves = async () => {
     setShelvesLoading(true);
@@ -120,6 +127,13 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
   }
 
   const greeting = getGreeting();
+  const hour = new Date().getHours();
+  const recommendedMixId =
+    hour < 12 ? 'mix-golden-hour' : hour < 18 ? 'mix-deep-focus' : 'mix-after-hours';
+  const recentTracks = recentTrackIds
+    .map((id) => tracks.find((t) => t.id === id))
+    .filter((t): t is Track => Boolean(t));
+  const resumeTrack = tracks.find((t) => t.id === currentTrackId) ?? null;
 
   return (
     <div className="space-y-8">
@@ -157,6 +171,19 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
             <span>Shuffle All</span>
           </button>
 
+          <button
+            type="button"
+            onClick={() => setTheme(isLightTheme ? 'dark' : 'light')}
+            aria-label={isLightTheme ? 'Switch to dark theme' : 'Switch to light theme'}
+            className="min-[901px]:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)] shrink-0 cursor-pointer"
+          >
+            {isLightTheme ? (
+              <Moon className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <Sun className="w-4 h-4" aria-hidden="true" />
+            )}
+          </button>
+
           {onBackToWebsite && (
             <button
               type="button"
@@ -168,6 +195,56 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
           )}
         </div>
       </header>
+
+      {/* Continue Listening & Recently Played */}
+      {(resumeTrack || recentTracks.length > 0) && (
+        <section aria-labelledby="shelf-recent" className="space-y-3.5">
+          <div className="flex items-center justify-between">
+            <h2 id="shelf-recent" className="font-display-serif text-2xl sm:text-3xl font-normal tracking-tight">
+              Continue listening
+            </h2>
+            {resumeTrack && currentTime > 0 && (
+              <span className="text-xs font-semibold text-[var(--muted)] tabular-nums">
+                Resume at {formatTime(currentTime)}
+              </span>
+            )}
+          </div>
+
+          <div className="shelf-scroll flex gap-3 overflow-x-auto pb-1 snap-x">
+            {(recentTracks.length > 0 ? recentTracks : resumeTrack ? [resumeTrack] : []).map((track) => {
+              const isCurrent = track.id === currentTrackId;
+              return (
+                <button
+                  key={`recent-${track.id}`}
+                  type="button"
+                  onClick={() => playTrack(track, tracks)}
+                  className={`min-w-[220px] sm:min-w-[248px] shrink-0 snap-start flex items-center gap-3 p-2.5 rounded-[20px] border text-left transition-colors cursor-pointer ${
+                    isCurrent
+                      ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40'
+                      : 'bg-[var(--surface)] border-[var(--border)] hover:bg-[var(--surface-raised)]'
+                  }`}
+                >
+                  <TrackArtworkCard
+                    artwork={track.artwork}
+                    title={track.title}
+                    size="sm"
+                    isActive={isCurrent}
+                    isPlaying={isCurrent && isPlaying}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className={`text-sm font-bold truncate ${isCurrent ? 'text-[var(--accent)]' : ''}`}>
+                      {track.title}
+                    </div>
+                    <div className="text-xs text-[var(--muted)] truncate mt-0.5">
+                      {track.artist} · {isCurrent && currentTime > 0 ? `At ${formatTime(currentTime)}` : formatTime(track.duration)}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Shelf 1: Jump back in (Horizontal Cards) */}
       <section aria-labelledby="shelf-jump-back-in" className="space-y-3.5">
@@ -255,7 +332,7 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
               style={{ background: mood.tint }}
             >
               <div className="text-base font-extrabold tracking-tight">{mood.id}</div>
-              <div className="text-[11px] text-white/75 mt-0.5 line-clamp-1">
+              <div className="text-[11px] text-white/85 mt-0.5 line-clamp-1">
                 {mood.description}
               </div>
             </button>
@@ -321,9 +398,19 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
                 <div className="flex items-center shrink-0">
                   <button
                     type="button"
+                    onClick={() => playNext(track)}
+                    aria-label={`Play ${track.title} next`}
+                    title="Play next"
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
+                  >
+                    <ListStart className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => addToQueue(track)}
                     aria-label={`Add ${track.title} to queue`}
-                    className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
+                    title="Add to queue"
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
                   >
                     <Plus className="w-5 h-5" aria-hidden="true" />
                   </button>
@@ -352,28 +439,31 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
           Mixes to explore
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {shelves.mixesToExplore.map((mix) => (
-            <button
-              key={mix.id}
-              type="button"
-              onClick={() => void handlePlayMix(mix.id)}
-              className="min-h-[120px] rounded-[24px] p-5 text-left text-white border border-white/10 flex flex-col justify-between relative overflow-hidden group hover:scale-[1.015] active:scale-[0.985] transition-transform cursor-pointer"
-              style={{ background: mix.gradient }}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-black/30 backdrop-blur-md">
-                  {mix.mood}
-                </span>
-                <span className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center group-hover:bg-[var(--accent)] group-hover:text-[var(--on-accent)] transition-colors">
-                  <Play className="w-4 h-4 fill-current ml-0.5" aria-hidden="true" />
-                </span>
-              </div>
-              <div className="mt-4">
-                <div className="text-lg font-extrabold tracking-tight">{mix.title}</div>
-                <div className="text-xs text-white/80 mt-0.5">{mix.subtitle}</div>
-              </div>
-            </button>
-          ))}
+          {shelves.mixesToExplore.map((mix) => {
+            const isForNow = mix.id === recommendedMixId;
+            return (
+              <button
+                key={mix.id}
+                type="button"
+                onClick={() => void handlePlayMix(mix.id)}
+                className="min-h-[120px] rounded-[24px] p-5 text-left text-white border border-white/10 flex flex-col justify-between relative overflow-hidden group hover:scale-[1.015] active:scale-[0.985] transition-transform cursor-pointer"
+                style={{ background: mix.gradient }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-black/30 backdrop-blur-md">
+                    {isForNow ? `${mix.mood} · For Now` : mix.mood}
+                  </span>
+                  <span className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center group-hover:bg-[var(--accent)] group-hover:text-[var(--on-accent)] transition-colors">
+                    <Play className="w-4 h-4 fill-current ml-0.5" aria-hidden="true" />
+                  </span>
+                </div>
+                <div className="mt-4">
+                  <div className="text-lg font-extrabold tracking-tight">{mix.title}</div>
+                  <div className="text-xs text-white/80 mt-0.5">{mix.subtitle}</div>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </section>
     </div>

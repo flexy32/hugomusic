@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Heart, Plus, Search as SearchIcon, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Disc3, Heart, ListStart, Music2, Plus, Search as SearchIcon, User, X } from 'lucide-react';
 import { MOODS, musicService } from '../services/musicService';
 import { usePlayerStore } from '../store/usePlayerStore';
 import type { MoodId, Track } from '../types/music';
@@ -13,9 +13,11 @@ interface SearchScreenProps {
 
 export function SearchScreen({ selectedMood, onSelectMood }: SearchScreenProps) {
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [results, setResults] = useState<Track[]>([]);
   const [searching, setSearching] = useState(false);
 
+  const tracks = usePlayerStore((s) => s.tracks);
   const currentTrackId = usePlayerStore((s) => s.currentTrackId);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const likedIds = usePlayerStore((s) => s.likedIds);
@@ -23,11 +25,19 @@ export function SearchScreen({ selectedMood, onSelectMood }: SearchScreenProps) 
   const playTrack = usePlayerStore((s) => s.playTrack);
   const toggleLike = usePlayerStore((s) => s.toggleLike);
   const addToQueue = usePlayerStore((s) => s.addToQueue);
+  const playNext = usePlayerStore((s) => s.playNext);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(query);
+    }, 160);
+    return () => window.clearTimeout(timer);
+  }, [query]);
 
   useEffect(() => {
     let cancelled = false;
     setSearching(true);
-    void musicService.searchTracks(query, selectedMood).then((tracks) => {
+    void musicService.searchTracks(debouncedQuery, selectedMood).then((tracks) => {
       if (!cancelled) {
         setResults(tracks);
         setSearching(false);
@@ -36,7 +46,30 @@ export function SearchScreen({ selectedMood, onSelectMood }: SearchScreenProps) 
     return () => {
       cancelled = true;
     };
-  }, [query, selectedMood]);
+  }, [debouncedQuery, selectedMood]);
+
+  const suggestions = useMemo(() => {
+    const q = debouncedQuery.trim().toLowerCase();
+    if (!q) return [];
+    const items: { label: string; kind: 'song' | 'artist' | 'album'; value: string }[] = [];
+    const seen = new Set<string>();
+    for (const t of tracks) {
+      if (t.title.toLowerCase().includes(q) && !seen.has(`s:${t.title}`)) {
+        seen.add(`s:${t.title}`);
+        items.push({ label: t.title, kind: 'song', value: t.title });
+      }
+      if (t.artist.toLowerCase().includes(q) && !seen.has(`a:${t.artist}`)) {
+        seen.add(`a:${t.artist}`);
+        items.push({ label: t.artist, kind: 'artist', value: t.artist });
+      }
+      if (t.album.toLowerCase().includes(q) && !seen.has(`al:${t.album}`)) {
+        seen.add(`al:${t.album}`);
+        items.push({ label: t.album, kind: 'album', value: t.album });
+      }
+      if (items.length >= 6) break;
+    }
+    return items;
+  }, [debouncedQuery, tracks]);
 
   return (
     <div className="space-y-6">
@@ -61,7 +94,7 @@ export function SearchScreen({ selectedMood, onSelectMood }: SearchScreenProps) 
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search songs, artists, or lyrics..."
           aria-label="Search songs, artists, or lyrics"
-          className="w-full min-h-[52px] pl-12 pr-14 rounded-[22px] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none transition-colors"
+          className="w-full min-h-[52px] pl-12 pr-14 rounded-[22px] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] transition-colors"
         />
         {query && (
           <button
@@ -74,6 +107,28 @@ export function SearchScreen({ selectedMood, onSelectMood }: SearchScreenProps) 
           </button>
         )}
       </div>
+
+      {/* Debounced Suggestions for Songs, Artists & Albums */}
+      {suggestions.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2" aria-label="Search suggestions">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--muted)] mr-1">
+            Suggestions
+          </span>
+          {suggestions.map((item) => (
+            <button
+              key={`${item.kind}-${item.label}`}
+              type="button"
+              onClick={() => setQuery(item.value)}
+              className="min-h-[36px] px-3 py-1 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs font-semibold inline-flex items-center gap-1.5 hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors cursor-pointer"
+            >
+              {item.kind === 'song' && <Music2 className="w-3.5 h-3.5" aria-hidden="true" />}
+              {item.kind === 'artist' && <User className="w-3.5 h-3.5" aria-hidden="true" />}
+              {item.kind === 'album' && <Disc3 className="w-3.5 h-3.5" aria-hidden="true" />}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Mood Chips */}
       <div className="shelf-scroll flex items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter by mood">
@@ -182,9 +237,19 @@ export function SearchScreen({ selectedMood, onSelectMood }: SearchScreenProps) 
                     </span>
                     <button
                       type="button"
+                      onClick={() => playNext(track)}
+                      aria-label={`Play ${track.title} next`}
+                      title="Play next"
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
+                    >
+                      <ListStart className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => addToQueue(track)}
                       aria-label={`Add ${track.title} to queue`}
-                      className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
+                      title="Add to queue"
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
                     >
                       <Plus className="w-5 h-5" aria-hidden="true" />
                     </button>

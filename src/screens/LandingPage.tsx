@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Menu, Pause, Play, X } from 'lucide-react';
+import { Film, Menu, Mic2, Pause, Play, X } from 'lucide-react';
 import { EQ_LABELS, EQ_PRESETS, usePlayerStore } from '../store/usePlayerStore';
 import { formatTime } from '../utils/format';
 import { HugoLogo } from '../components/HugoLogo';
@@ -8,7 +8,10 @@ interface LandingPageProps {
   onLaunchPlayer: (autoPlayNeonTide?: boolean) => void;
 }
 
-type ActivePanel = 'features' | 'studio' | 'install' | 'contact' | null;
+type ActivePanel = 'features' | 'studio' | 'install' | 'about' | 'lyrics' | null;
+
+const SITE_URL = 'https://flexy32.github.io/hugomusic/';
+const SITE_LABEL = 'flexy32.github.io/hugomusic';
 
 const HERO_VIDEO_URL =
   'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260328_083109_283f3553-e28f-428b-a723-d639c617eb2b.mp4';
@@ -22,6 +25,7 @@ const GITHUB_RELEASES_URL = 'https://github.com/flexy32/hugomusic/releases';
 export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
   const [activePanel, setActivePanel] = useState<ActivePanel>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const restartTimerRef = useRef<number | null>(null);
@@ -37,6 +41,7 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
 
   const playTrack = usePlayerStore((s) => s.playTrack);
   const togglePlay = usePlayerStore((s) => s.togglePlay);
+  const requestSeek = usePlayerStore((s) => s.requestSeek);
   const setEqPreset = usePlayerStore((s) => s.setEqPreset);
   const setEqEnabled = usePlayerStore((s) => s.setEqEnabled);
 
@@ -45,7 +50,7 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
     [tracks, currentTrackId]
   );
 
-  // Custom video loop: 0.5s fade-in, 0.5s fade-out, 100ms pause on ended, and reduced-motion still frame
+  // Custom video loop without page-load autoplay: 0.5s fade-in/out when user plays the video
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -54,26 +59,28 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+    const setStillFrame = () => {
+      if (video.duration && Number.isFinite(video.duration)) {
+        video.currentTime = Math.min(1, video.duration / 2);
+      }
+      video.style.opacity = '0.85';
+    };
+
+    if (video.readyState >= 1) {
+      setStillFrame();
+    } else {
+      video.addEventListener('loadedmetadata', setStillFrame, { once: true });
+    }
+
     if (prefersReducedMotion) {
       video.pause();
-      video.style.opacity = '1';
-      const setStillFrame = () => {
-        if (video.duration && Number.isFinite(video.duration)) {
-          video.currentTime = Math.min(1, video.duration / 2);
-        }
-      };
-      if (video.readyState >= 1) {
-        setStillFrame();
-      } else {
-        video.addEventListener('loadedmetadata', setStillFrame, { once: true });
-      }
       return;
     }
 
     let rafId = 0;
 
     const tick = () => {
-      if (!isRestartingRef.current) {
+      if (!video.paused && !isRestartingRef.current) {
         const dur = video.duration;
         const cur = video.currentTime;
         if (Number.isFinite(dur) && dur > 0) {
@@ -95,9 +102,7 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
       }, 100);
     };
 
-    video.style.opacity = '0';
     video.addEventListener('ended', handleEnded);
-    void video.play().catch(() => {});
     rafId = window.requestAnimationFrame(tick);
 
     return () => {
@@ -108,6 +113,17 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
       }
     };
   }, []);
+
+  const handleToggleVideo = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) {
+      video.style.opacity = '1';
+      void video.play().catch(() => {});
+    } else {
+      video.pause();
+    }
+  };
 
   // Escape to dismiss open panels or mobile menu
   useEffect(() => {
@@ -143,7 +159,7 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
     { label: 'Features', panel: 'features' },
     { label: 'Studio EQ', panel: 'studio' },
     { label: 'Install', panel: 'install' },
-    { label: 'Contact', panel: 'contact' },
+    { label: 'About', panel: 'about' },
   ];
 
   const focusRingClass =
@@ -158,9 +174,13 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
           src={HERO_VIDEO_URL}
           muted
           playsInline
-          preload="auto"
+          preload="metadata"
+          onPlay={() => setIsVideoPlaying(true)}
+          onPause={() => {
+            if (!isRestartingRef.current) setIsVideoPlaying(false);
+          }}
           aria-hidden="true"
-          className="w-full h-full object-cover"
+          className="w-full h-full object-cover transition-opacity duration-500"
         />
       </div>
 
@@ -185,7 +205,7 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
             <span className="font-display-serif text-3xl tracking-tight text-black leading-none">
               Hugo
             </span>
-            <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-[#6F6F6F]">
+            <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-[#5E5E5E]">
               MUSIC
             </span>
           </button>
@@ -207,7 +227,7 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
                   onClick={() => openPanel(item.panel)}
                   aria-expanded={isActive}
                   className={`text-sm transition-colors rounded cursor-pointer ${
-                    isActive ? 'text-black font-medium' : 'text-[#6F6F6F] hover:text-black'
+                    isActive ? 'text-black font-medium' : 'text-[#5E5E5E] hover:text-black'
                   } ${focusRingClass}`}
                 >
                   {item.label}
@@ -251,7 +271,7 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
                 key={item.label}
                 type="button"
                 onClick={() => openPanel(item.panel)}
-                className={`w-full text-left px-3 py-2.5 rounded-xl text-sm text-[#6F6F6F] hover:text-black hover:bg-black/5 cursor-pointer ${focusRingClass}`}
+                className={`w-full text-left px-3 py-2.5 rounded-xl text-sm text-[#5E5E5E] hover:text-black hover:bg-black/5 cursor-pointer ${focusRingClass}`}
               >
                 {item.label}
               </button>
@@ -275,10 +295,10 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
         <h1 className="font-display-serif text-[clamp(3rem,9vw,4.5rem)] md:text-8xl leading-[0.95] tracking-[-2.46px] text-black font-normal animate-fade-rise">
           A little less noise.
           <br />
-          A lot more <span className="italic text-[#6F6F6F]">music.</span>
+          A lot more <span className="italic text-[#5E5E5E]">music.</span>
         </h1>
 
-        <p className="text-[15px] sm:text-lg text-[#6F6F6F] max-w-2xl mx-auto mt-8 leading-relaxed animate-fade-rise-delay">
+        <p className="text-[15px] sm:text-lg text-[#5E5E5E] max-w-2xl mx-auto mt-8 leading-relaxed animate-fade-rise-delay">
           Synced lyrics, a live 5-band equalizer, and smooth transitions for Android and the web.
           Built on LastWave (GPL-3.0) so your listening stays calm, clear, and ad-free.
         </p>
@@ -292,7 +312,7 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
             Enter
           </button>
 
-          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs sm:text-sm text-[#6F6F6F]">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs sm:text-sm text-[#5E5E5E]">
             <button
               type="button"
               onClick={handleTogglePreview}
@@ -316,6 +336,18 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
 
             <button
               type="button"
+              onClick={handleToggleVideo}
+              aria-pressed={isVideoPlaying}
+              className={`inline-flex items-center gap-1.5 hover:text-black transition-colors rounded cursor-pointer ${focusRingClass}`}
+            >
+              <Film className="w-3.5 h-3.5 text-black" aria-hidden="true" />
+              <span className={isVideoPlaying ? 'text-black font-medium' : undefined}>
+                {isVideoPlaying ? 'Pause Visual' : 'Play Visual'}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => openPanel('install')}
               className={`hover:text-black transition-colors rounded cursor-pointer ${focusRingClass}`}
             >
@@ -331,6 +363,26 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
             </button>
           </div>
 
+          {/* Animated Lyrics Button: automatically slides/scales in when the video plays */}
+          <div
+            className={`transition-all duration-500 ease-out motion-reduce:transition-none ${
+              isVideoPlaying
+                ? 'opacity-100 translate-y-0 scale-100 pointer-events-auto max-h-16'
+                : 'opacity-0 translate-y-3 scale-95 pointer-events-none max-h-0 overflow-hidden'
+            }`}
+            aria-hidden={!isVideoPlaying}
+          >
+            <button
+              type="button"
+              tabIndex={isVideoPlaying ? 0 : -1}
+              onClick={() => openPanel('lyrics')}
+              className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 bg-black text-white text-xs sm:text-sm font-medium shadow-md hover:scale-[1.03] active:scale-[0.98] transition-transform cursor-pointer ${focusRingClass}`}
+            >
+              <Mic2 className="w-4 h-4" aria-hidden="true" />
+              <span>Lyrics</span>
+            </button>
+          </div>
+
           {/* Hugo Music Brand & Specs Table */}
           <div className="w-full max-w-xl mt-4 rounded-3xl bg-white/80 backdrop-blur-xl border border-black/10 shadow-[0_16px_44px_rgba(0,0,0,0.06)] overflow-hidden text-left">
             <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-black/10 bg-white/60">
@@ -340,7 +392,7 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
                 </div>
                 <div>
                   <div className="text-sm font-semibold text-black leading-tight">Hugo Music</div>
-                  <div className="text-xs text-[#6F6F6F] mt-0.5">
+                  <div className="text-xs text-[#5E5E5E] mt-0.5">
                     v4.2.2 · Open-Source Audio Player
                   </div>
                 </div>
@@ -364,7 +416,7 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
                   >
                     <th
                       scope="row"
-                      className="px-5 py-3 font-medium text-[#6F6F6F] w-[36%] align-top"
+                      className="px-5 py-3 font-medium text-[#5E5E5E] w-[36%] align-top"
                     >
                       {label}
                     </th>
@@ -392,14 +444,19 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#6F6F6F]">
-                  {activePanel === 'contact' ? 'concept · open source' : 'Hugo Music · v4.2.2'}
+                <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#5E5E5E]">
+                  {activePanel === 'about'
+                    ? 'credits · open source'
+                    : activePanel === 'lyrics'
+                      ? activeTrack?.artist ?? 'Hugo Music'
+                      : 'Hugo Music · v4.2.2'}
                 </div>
                 <h2 className="font-display-serif text-3xl sm:text-4xl tracking-tight mt-1">
                   {activePanel === 'features' && 'Designed for quiet focus'}
                   {activePanel === 'studio' && 'Live 5-Band Studio EQ'}
                   {activePanel === 'install' && 'Hugo Music for Android'}
-                  {activePanel === 'contact' && 'Open source & contact'}
+                  {activePanel === 'about' && 'About & Credits'}
+                  {activePanel === 'lyrics' && (activeTrack?.title ?? 'Synced Lyrics')}
                 </h2>
               </div>
 
@@ -407,14 +464,14 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
                 type="button"
                 onClick={() => setActivePanel(null)}
                 aria-label="Close panel"
-                className={`w-10 h-10 rounded-full border border-black/10 flex items-center justify-center text-[#6F6F6F] hover:text-black hover:bg-black/5 shrink-0 cursor-pointer ${focusRingClass}`}
+                className={`w-10 h-10 rounded-full border border-black/10 flex items-center justify-center text-[#5E5E5E] hover:text-black hover:bg-black/5 shrink-0 cursor-pointer ${focusRingClass}`}
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
             {activePanel === 'features' && (
-              <div className="space-y-4 text-sm text-[#6F6F6F]">
+              <div className="space-y-4 text-sm text-[#5E5E5E]">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {[
                     {
@@ -455,7 +512,7 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
 
             {activePanel === 'studio' && (
               <div className="space-y-5">
-                <p className="text-sm text-[#6F6F6F]">
+                <p className="text-sm text-[#5E5E5E]">
                   Preview tracks or switch the live Web Audio equalizer preset—changes carry straight
                   into the full Web Player.
                 </p>
@@ -475,7 +532,7 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
                             style={{ height: `${Math.max(12, pct)}%` }}
                           />
                         </div>
-                        <span className="text-[10px] text-[#6F6F6F]">{label}</span>
+                        <span className="text-[10px] text-[#5E5E5E]">{label}</span>
                       </div>
                     );
                   })}
@@ -493,7 +550,7 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
                       className={`px-3.5 py-2 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                         eqPreset === preset
                           ? 'bg-black text-white'
-                          : 'bg-black/5 text-[#6F6F6F] hover:text-black'
+                          : 'bg-black/5 text-[#5E5E5E] hover:text-black'
                       } ${focusRingClass}`}
                     >
                       {preset}
@@ -522,7 +579,7 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
                   <button
                     type="button"
                     onClick={() => onLaunchPlayer(false)}
-                    className={`text-xs font-medium underline underline-offset-4 hover:text-[#6F6F6F] cursor-pointer ${focusRingClass}`}
+                    className={`text-xs font-medium underline underline-offset-4 hover:text-[#5E5E5E] cursor-pointer ${focusRingClass}`}
                   >
                     Open Full Player
                   </button>
@@ -531,7 +588,7 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
             )}
 
             {activePanel === 'install' && (
-              <div className="space-y-4 text-sm text-[#6F6F6F]">
+              <div className="space-y-4 text-sm text-[#5E5E5E]">
                 <p>
                   Standalone Android APK (version 4.2.2, Android 7.0+) inspired by the open-source
                   LastWave player under GPL-3.0.
@@ -566,20 +623,21 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
               </div>
             )}
 
-            {activePanel === 'contact' && (
-              <div className="space-y-4 text-sm text-[#6F6F6F]">
+            {activePanel === 'about' && (
+              <div className="space-y-4 text-sm text-[#5E5E5E]">
                 <p>
-                  This intro panel is a static concept view (nothing is sent). Hugo Music is
-                  maintained as an open-source web and Android project.
+                  Hugo Music is an open-source web and Android audio player inspired by and
+                  crediting the original <strong className="text-black">LastWave-Native</strong>{' '}
+                  project (GPL-3.0).
                 </p>
                 <div className="rounded-2xl bg-[#FAFAFA] border border-black/10 p-4 space-y-2 text-xs">
                   <div>
-                    <span className="font-medium text-black">Domain:</span>{' '}
+                    <span className="font-medium text-black">Website:</span>{' '}
                     <a
-                      href="https://gauravb.com.np"
+                      href={SITE_URL}
                       className="underline underline-offset-2 hover:text-black"
                     >
-                      gauravb.com.np
+                      {SITE_LABEL}
                     </a>
                   </div>
                   <div>
@@ -594,10 +652,55 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
                     </a>
                   </div>
                   <div>
-                    <span className="font-medium text-black">License:</span> Based on LastWave
-                    (GPL-3.0). Not affiliated with LastWave authors, YouTube, or Spotify.
+                    <span className="font-medium text-black">Credits &amp; License:</span>{' '}
+                    Inspired by the original LastWave-Native project (GPL-3.0). Not affiliated
+                    with LastWave authors, YouTube, or Spotify.
                   </div>
                 </div>
+              </div>
+            )}
+
+            {activePanel === 'lyrics' && (
+              <div className="space-y-4 text-sm text-[#5E5E5E]">
+                {activeTrack && activeTrack.lyrics.length > 0 ? (
+                  <div className="rounded-2xl bg-[#FAFAFA] border border-black/10 p-4 space-y-2 max-h-64 overflow-y-auto">
+                    {activeTrack.lyrics.map((line, index) => {
+                      const nextLine = activeTrack.lyrics[index + 1];
+                      const isActiveLine =
+                        isPlaying &&
+                        currentTime >= line.time &&
+                        (!nextLine || currentTime < nextLine.time);
+                      return (
+                        <button
+                          key={`${line.time}-${index}`}
+                          type="button"
+                          onClick={() => {
+                            if (currentTrackId !== activeTrack.id) {
+                              playTrack(activeTrack, tracks);
+                            }
+                            requestSeek(line.time);
+                          }}
+                          className={`w-full text-left px-3 py-2 rounded-xl transition-colors cursor-pointer ${
+                            isActiveLine
+                              ? 'bg-black text-white font-semibold'
+                              : 'text-[#5E5E5E] hover:text-black hover:bg-black/5'
+                          } ${focusRingClass}`}
+                        >
+                          {line.text}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p>No synced lyrics available for this track.</p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onLaunchPlayer(false)}
+                  className={`w-full rounded-full py-3 bg-black text-white font-medium cursor-pointer ${focusRingClass}`}
+                >
+                  Open Full Player
+                </button>
               </div>
             )}
           </div>
@@ -606,13 +709,13 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
 
       {/* Footer (z-20, always visible above background layers) */}
       <footer className="relative z-20 w-full text-center px-4 py-5 bg-white/85 backdrop-blur-xs">
-        <p className="text-[12px] font-normal font-editorial-body text-black/60 leading-relaxed">
+        <p className="text-[12px] font-normal font-editorial-body text-black/65 leading-relaxed">
           Hugo Music ·{' '}
           <a
-            href="https://gauravb.com.np"
+            href={SITE_URL}
             className="underline decoration-1 underline-offset-2 hover:decoration-2 focus-visible:decoration-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-black rounded-xs"
           >
-            gauravb.com.np
+            {SITE_LABEL}
           </a>{' '}
           ·{' '}
           <a
@@ -622,7 +725,15 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
             className="underline decoration-1 underline-offset-2 hover:decoration-2 focus-visible:decoration-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-black rounded-xs"
           >
             GitHub
-          </a>
+          </a>{' '}
+          ·{' '}
+          <button
+            type="button"
+            onClick={() => openPanel('about')}
+            className="underline decoration-1 underline-offset-2 hover:decoration-2 focus-visible:decoration-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-black rounded-xs cursor-pointer"
+          >
+            LastWave-Native Credits
+          </button>
         </p>
       </footer>
     </div>

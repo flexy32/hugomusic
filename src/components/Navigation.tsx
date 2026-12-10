@@ -5,10 +5,14 @@ import {
   Disc3,
   Heart,
   Library,
+  Moon,
   ScanSearch,
   SlidersHorizontal,
+  Sun,
 } from 'lucide-react';
 import type { NavTab } from '../types/music';
+import { usePlayerStore } from '../store/usePlayerStore';
+import { resolveTheme } from '../utils/theme';
 import { HugoLogo } from './HugoLogo';
 
 interface NavigationProps {
@@ -27,6 +31,12 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: typeof Compass }[] = [
 ];
 
 export function Navigation({ activeTab, onSelectTab, likedCount, onBackToWebsite }: NavigationProps) {
+  const theme = usePlayerStore((s) => s.theme);
+  const setTheme = usePlayerStore((s) => s.setTheme);
+  const resolvedTheme = resolveTheme(theme);
+  const isLight = resolvedTheme === 'light';
+  const toggleTheme = () => setTheme(isLight ? 'dark' : 'light');
+
   return (
     <>
       {/* Desktop Left Rail (> 900px) */}
@@ -96,6 +106,25 @@ export function Navigation({ activeTab, onSelectTab, likedCount, onBackToWebsite
             <div className="text-sm font-semibold mt-1">HTML5 + 5-Band EQ</div>
             <div className="text-xs text-[var(--muted)] mt-1">Web Audio biquad chain active</div>
           </div>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isLight ? 'Switch to dark theme' : 'Switch to light theme'}
+            className="min-h-[48px] w-full flex items-center justify-between px-4 rounded-[18px] text-sm font-semibold text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)] border border-[var(--border)] transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-2.5">
+              {isLight ? (
+                <Moon className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Sun className="w-4 h-4" aria-hidden="true" />
+              )}
+              <span>{isLight ? 'Dark Mode' : 'Light Mode'}</span>
+            </span>
+            <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
+              {resolvedTheme}
+            </span>
+          </button>
 
           {onBackToWebsite && (
             <button

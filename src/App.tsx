@@ -3,7 +3,7 @@ import { musicService } from './services/musicService';
 import { usePlayerStore } from './store/usePlayerStore';
 import { useAudioEngine } from './hooks/useAudioEngine';
 import type { MoodId } from './types/music';
-import { applyThemeToDocument } from './utils/theme';
+import { applyThemeToDocument, extractHueFromGradient } from './utils/theme';
 import { Navigation } from './components/Navigation';
 import { MiniPlayer } from './components/MiniPlayer';
 import { NowPlayingModal } from './components/NowPlayingModal';
@@ -27,12 +27,15 @@ export function App() {
   const setActiveTab = usePlayerStore((s) => s.setActiveTab);
   const theme = usePlayerStore((s) => s.theme);
   const accentHue = usePlayerStore((s) => s.accentHue);
+  const dynamicArtTheme = usePlayerStore((s) => s.dynamicArtTheme);
   const likedIds = usePlayerStore((s) => s.likedIds);
   const tracks = usePlayerStore((s) => s.tracks);
+  const currentTrackId = usePlayerStore((s) => s.currentTrackId);
+  const isLoadingLibrary = usePlayerStore((s) => s.isLoadingLibrary);
   const playTrack = usePlayerStore((s) => s.playTrack);
   const setLibraryState = usePlayerStore((s) => s.setLibraryState);
 
-  useAudioEngine();
+  const { analyserRef } = useAudioEngine();
 
   const loadLibrary = useCallback(async () => {
     setLibraryState({ isLoading: true, error: null });
@@ -51,18 +54,39 @@ export function App() {
     void loadLibrary();
   }, [loadLibrary]);
 
-  // Apply theme + accent hue and listen for system color-scheme changes
+  // Apply theme + accent hue (or dynamic album-art hue) and listen for system color-scheme changes
   useEffect(() => {
-    applyThemeToDocument(theme, accentHue);
+    if (!inPlayer) {
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute('content', '#FFFFFF');
+      return;
+    }
+
+    const activeTrack = tracks.find((t) => t.id === currentTrackId) ?? null;
+    const artHue =
+      dynamicArtTheme && activeTrack ? extractHueFromGradient(activeTrack.artwork.gradient) : null;
+    const effectiveHue = artHue ?? accentHue;
+
+    applyThemeToDocument(theme, effectiveHue);
 
     if (theme !== 'system' || typeof window === 'undefined' || !window.matchMedia) {
       return;
     }
     const mq = window.matchMedia('(prefers-color-scheme: light)');
-    const handler = () => applyThemeToDocument(theme, accentHue);
+    const handler = () => applyThemeToDocument(theme, effectiveHue);
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);
-  }, [theme, accentHue]);
+  }, [inPlayer, theme, accentHue, dynamicArtTheme, tracks, currentTrackId]);
+
+  // Per-song document title when in the player
+  useEffect(() => {
+    const currentTrack = tracks.find((t) => t.id === currentTrackId) ?? null;
+    if (inPlayer && currentTrack) {
+      document.title = `${currentTrack.title} - ${currentTrack.artist} | Hugo Music`;
+    } else {
+      document.title = 'Hugo Music — Music Player for Android & Web';
+    }
+  }, [inPlayer, tracks, currentTrackId]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -71,6 +95,46 @@ export function App() {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
+
+  // Global keyboard shortcuts inside the Web Player
+  useEffect(() => {
+    if (!inPlayer) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const state = usePlayerStore.getState();
+      if (e.code === 'Space') {
+        e.preventDefault();
+        state.togglePlay();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        state.requestSeek(Math.min(state.duration || 9999, state.currentTime + 5));
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        state.requestSeek(Math.max(0, state.currentTime - 5));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        state.setVolume(state.volume + 0.05);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        state.setVolume(state.volume - 0.05);
+      } else if (e.key === 'n' || e.key === 'N') {
+        state.nextTrack(false);
+      } else if (e.key === 'p' || e.key === 'P') {
+        state.previousTrack();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [inPlayer]);
 
   const handleLaunchPlayer = (autoPlayNeonTide = false) => {
     window.location.hash = '#/player';
@@ -107,7 +171,7 @@ export function App() {
       />
 
       <main className="flex-1 min-w-0 px-4 sm:px-8 pt-6 pb-[160px] min-[901px]:pb-[112px]">
-        <div className="max-w-5xl mx-auto">
+        <div key={activeTab} className="max-w-5xl mx-auto animate-tab-enter">
           {activeTab === 'feed' && (
             <FeedScreen
               onSelectMood={handleSelectMoodFromFeed}
@@ -115,18 +179,49 @@ export function App() {
               onBackToWebsite={handleBackToWebsite}
             />
           )}
-          {activeTab === 'search' && (
-            <SearchScreen
-              selectedMood={searchMood}
-              onSelectMood={setSearchMood}
-            />
-          )}
-          {activeTab === 'playlists' && (
-            <PlaylistsScreen onGoToFeed={() => setActiveTab('feed')} />
-          )}
-          {activeTab === 'stats' && (
-            <StatsScreen onGoToFeed={() => setActiveTab('feed')} />
-          )}
+          {activeTab === 'search' &&
+            (isLoadingLibrary ? (
+              <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading search">
+                <div className="h-10 w-40 rounded-xl bg-[var(--surface-raised)]" />
+                <div className="h-13 w-full rounded-[22px] bg-[var(--surface-raised)]" />
+                <div className="space-y-2.5">
+                  {[1, 2, 3, 4].map((n) => (
+                    <div key={n} className="h-16 rounded-[20px] bg-[var(--surface-raised)]" />
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <SearchScreen
+                selectedMood={searchMood}
+                onSelectMood={setSearchMood}
+              />
+            ))}
+          {activeTab === 'playlists' &&
+            (isLoadingLibrary ? (
+              <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading playlists">
+                <div className="h-10 w-44 rounded-xl bg-[var(--surface-raised)]" />
+                <div className="h-14 w-64 rounded-[20px] bg-[var(--surface-raised)]" />
+                <div className="space-y-2.5">
+                  {[1, 2, 3].map((n) => (
+                    <div key={n} className="h-16 rounded-[20px] bg-[var(--surface-raised)]" />
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <PlaylistsScreen onGoToFeed={() => setActiveTab('feed')} />
+            ))}
+          {activeTab === 'stats' &&
+            (isLoadingLibrary ? (
+              <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading stats">
+                <div className="h-10 w-36 rounded-xl bg-[var(--surface-raised)]" />
+                <div className="grid grid-cols-2 gap-3.5">
+                  <div className="h-32 rounded-[24px] bg-[var(--surface-raised)]" />
+                  <div className="h-32 rounded-[24px] bg-[var(--surface-raised)]" />
+                </div>
+              </div>
+            ) : (
+              <StatsScreen onGoToFeed={() => setActiveTab('feed')} />
+            ))}
           {activeTab === 'settings' && (
             <SettingsScreen onBackToWebsite={handleBackToWebsite} />
           )}
@@ -134,7 +229,7 @@ export function App() {
       </main>
 
       <MiniPlayer />
-      <NowPlayingModal />
+      <NowPlayingModal analyserRef={analyserRef} />
     </div>
   );
 }

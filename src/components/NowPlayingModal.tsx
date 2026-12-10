@@ -1,8 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
   ChevronDown,
   Disc3,
+  Download,
+  GripVertical,
   Heart,
   ListMusic,
   Loader2,
@@ -18,12 +23,19 @@ import {
 } from 'lucide-react';
 import { usePlayerStore } from '../store/usePlayerStore';
 import { formatTime } from '../utils/format';
+import { downloadNowPlayingCard } from '../utils/shareCard';
+import { AudioVisualizer } from './AudioVisualizer';
 import { TrackArtworkCard } from './TrackArtworkCard';
 
 type NowPlayingTab = 'player' | 'lyrics' | 'queue';
 
-export function NowPlayingModal() {
+interface NowPlayingModalProps {
+  analyserRef: RefObject<AnalyserNode | null>;
+}
+
+export function NowPlayingModal({ analyserRef }: NowPlayingModalProps) {
   const [tab, setTab] = useState<NowPlayingTab>('player');
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
   const activeLyricRef = useRef<HTMLButtonElement | null>(null);
   const lyricsContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -49,6 +61,7 @@ export function NowPlayingModal() {
   const cycleRepeat = usePlayerStore((s) => s.cycleRepeat);
   const toggleLike = usePlayerStore((s) => s.toggleLike);
   const playTrack = usePlayerStore((s) => s.playTrack);
+  const reorderQueue = usePlayerStore((s) => s.reorderQueue);
   const removeFromQueue = usePlayerStore((s) => s.removeFromQueue);
 
   const track = tracks.find((t) => t.id === currentTrackId);
@@ -132,7 +145,7 @@ export function NowPlayingModal() {
             role="tab"
             aria-selected={tab === 'player'}
             onClick={() => setTab('player')}
-            className={`min-h-[40px] px-3 sm:px-4 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+            className={`min-h-[40px] px-2.5 sm:px-4 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
               tab === 'player'
                 ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                 : 'text-[var(--muted)] hover:text-[var(--text)]'
@@ -146,7 +159,7 @@ export function NowPlayingModal() {
             role="tab"
             aria-selected={tab === 'lyrics'}
             onClick={() => setTab('lyrics')}
-            className={`min-h-[40px] px-3 sm:px-4 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+            className={`min-h-[40px] px-2.5 sm:px-4 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
               tab === 'lyrics'
                 ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                 : 'text-[var(--muted)] hover:text-[var(--text)]'
@@ -160,7 +173,7 @@ export function NowPlayingModal() {
             role="tab"
             aria-selected={tab === 'queue'}
             onClick={() => setTab('queue')}
-            className={`min-h-[40px] px-3 sm:px-4 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+            className={`min-h-[40px] px-2.5 sm:px-4 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
               tab === 'queue'
                 ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                 : 'text-[var(--muted)] hover:text-[var(--text)]'
@@ -172,16 +185,27 @@ export function NowPlayingModal() {
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => toggleLike(track.id)}
-          aria-label={isLiked ? `Unlike ${track.title}` : `Like ${track.title}`}
-          className={`min-w-[48px] min-h-[48px] shrink-0 flex items-center justify-center rounded-full bg-[var(--surface)]/75 border border-[var(--border)] transition-colors cursor-pointer ${
-            isLiked ? 'text-[var(--accent)]' : 'text-[var(--muted)] hover:text-[var(--text)]'
-          }`}
-        >
-          <Heart className={`w-5 h-5 ${isLiked ? 'fill-current' : ''}`} aria-hidden="true" />
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => downloadNowPlayingCard(track)}
+            aria-label={`Save shareable card for ${track.title}`}
+            title="Save shareable image card"
+            className="min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-full bg-[var(--surface)]/75 border border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
+          >
+            <Download className="w-4 h-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleLike(track.id)}
+            aria-label={isLiked ? `Unlike ${track.title}` : `Like ${track.title}`}
+            className={`min-w-[48px] min-h-[48px] shrink-0 flex items-center justify-center rounded-full bg-[var(--surface)]/75 border border-[var(--border)] transition-colors cursor-pointer ${
+              isLiked ? 'text-[var(--accent)]' : 'text-[var(--muted)] hover:text-[var(--text)]'
+            }`}
+          >
+            <Heart className={`w-5 h-5 ${isLiked ? 'fill-current' : ''}`} aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
       {/* Main Content Area */}
@@ -220,6 +244,7 @@ export function NowPlayingModal() {
                   ))}
                 </div>
               </div>
+              <AudioVisualizer analyserRef={analyserRef} isPlaying={isPlaying} />
             </div>
           )}
 
@@ -252,10 +277,10 @@ export function NowPlayingModal() {
                         ref={isActive ? activeLyricRef : null}
                         type="button"
                         onClick={() => requestSeek(line.time)}
-                        className={`w-full min-h-[48px] text-left px-5 py-3 rounded-[18px] transition-all duration-300 cursor-pointer block ${
+                        className={`w-full min-h-[48px] text-left px-5 py-3 rounded-[18px] transition-all duration-300 motion-reduce:transition-none cursor-pointer block ${
                           isActive
-                            ? 'text-[var(--on-accent)] bg-[var(--accent)] shadow-md text-xl sm:text-2xl font-bold scale-[1.01]'
-                            : 'text-[var(--text)]/55 hover:text-[var(--text)] text-base sm:text-lg font-medium'
+                            ? 'text-[var(--on-accent)] bg-[var(--accent)] shadow-md text-2xl sm:text-3xl font-extrabold scale-[1.02]'
+                            : 'text-[var(--text)]/70 hover:text-[var(--text)] text-base sm:text-lg font-medium'
                         }`}
                       >
                         {line.text}
@@ -289,12 +314,30 @@ export function NowPlayingModal() {
                     return (
                       <div
                         key={`${qTrack.id}-${idx}`}
+                        draggable
+                        onDragStart={() => setDragIndex(idx)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={() => {
+                          if (dragIndex !== null && dragIndex !== idx) {
+                            reorderQueue(dragIndex, idx);
+                          }
+                          setDragIndex(null);
+                        }}
+                        onDragEnd={() => setDragIndex(null)}
                         className={`flex items-center justify-between gap-2 p-2 rounded-[18px] border transition-colors ${
+                          dragIndex === idx ? 'opacity-60' : ''
+                        } ${
                           isCurrent
                             ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40'
                             : 'bg-[var(--surface)]/65 border-transparent hover:border-[var(--border)]'
                         }`}
                       >
+                        <span
+                          className="text-[var(--muted)] cursor-grab active:cursor-grabbing pl-1 hidden sm:inline-flex"
+                          aria-hidden="true"
+                        >
+                          <GripVertical className="w-4 h-4" />
+                        </span>
                         <button
                           type="button"
                           onClick={() => playTrack(qTrack, queue)}
@@ -321,16 +364,38 @@ export function NowPlayingModal() {
                           </div>
                         </button>
 
-                        {!isCurrent && (
-                          <button
-                            type="button"
-                            onClick={() => removeFromQueue(qTrack.id)}
-                            aria-label={`Remove ${qTrack.title} from queue`}
-                            className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-red-500 hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" aria-hidden="true" />
-                          </button>
-                        )}
+                        <div className="flex items-center shrink-0">
+                          {idx > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => reorderQueue(idx, idx - 1)}
+                              aria-label={`Move ${qTrack.title} up in queue`}
+                              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
+                            >
+                              <ArrowUp className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          )}
+                          {idx < queue.length - 1 && (
+                            <button
+                              type="button"
+                              onClick={() => reorderQueue(idx, idx + 1)}
+                              aria-label={`Move ${qTrack.title} down in queue`}
+                              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
+                            >
+                              <ArrowDown className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          )}
+                          {!isCurrent && (
+                            <button
+                              type="button"
+                              onClick={() => removeFromQueue(qTrack.id)}
+                              aria-label={`Remove ${qTrack.title} from queue`}
+                              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-red-500 hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     );
                   })

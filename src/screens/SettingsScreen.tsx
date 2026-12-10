@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   Info,
   Moon,
-  Palette,
-  RotateCcw,
   Sliders,
   Sun,
   Timer,
@@ -16,7 +14,7 @@ import {
   usePlayerStore,
 } from '../store/usePlayerStore';
 import type { ThemeMode } from '../types/music';
-import { computeAccentTokens, DEFAULT_ACCENT_HUE, resolveTheme } from '../utils/theme';
+import { resolveTheme } from '../utils/theme';
 import { HugoLogo } from '../components/HugoLogo';
 
 const THEME_OPTIONS: { id: ThemeMode; label: string; desc: string; swatch: string }[] = [
@@ -35,20 +33,22 @@ const SLEEP_OPTIONS: { label: string; minutes: number | null }[] = [
 
 export function SettingsScreen({ onBackToWebsite }: { onBackToWebsite?: () => void }) {
   const theme = usePlayerStore((s) => s.theme);
-  const accentHue = usePlayerStore((s) => s.accentHue);
+  const dynamicArtTheme = usePlayerStore((s) => s.dynamicArtTheme);
   const volume = usePlayerStore((s) => s.volume);
   const eqBands = usePlayerStore((s) => s.eqBands);
   const eqEnabled = usePlayerStore((s) => s.eqEnabled);
   const eqPreset = usePlayerStore((s) => s.eqPreset);
+  const crossfadeSeconds = usePlayerStore((s) => s.crossfadeSeconds);
   const sleepTimerMinutes = usePlayerStore((s) => s.sleepTimerMinutes);
   const sleepTimerEndsAt = usePlayerStore((s) => s.sleepTimerEndsAt);
 
   const setTheme = usePlayerStore((s) => s.setTheme);
-  const setAccentHue = usePlayerStore((s) => s.setAccentHue);
+  const setDynamicArtTheme = usePlayerStore((s) => s.setDynamicArtTheme);
   const setVolume = usePlayerStore((s) => s.setVolume);
   const setEqBand = usePlayerStore((s) => s.setEqBand);
   const setEqPreset = usePlayerStore((s) => s.setEqPreset);
   const setEqEnabled = usePlayerStore((s) => s.setEqEnabled);
+  const setCrossfadeSeconds = usePlayerStore((s) => s.setCrossfadeSeconds);
   const setSleepTimer = usePlayerStore((s) => s.setSleepTimer);
 
   const [remainingText, setRemainingText] = useState<string | null>(null);
@@ -70,7 +70,6 @@ export function SettingsScreen({ onBackToWebsite }: { onBackToWebsite?: () => vo
   }, [sleepTimerEndsAt]);
 
   const resolved = resolveTheme(theme);
-  const accentPreview = computeAccentTokens(accentHue, resolved === 'light');
 
   return (
     <div className="space-y-6">
@@ -132,59 +131,26 @@ export function SettingsScreen({ onBackToWebsite }: { onBackToWebsite?: () => vo
             );
           })}
         </div>
-      </section>
 
-      {/* Accent Hue Slider */}
-      <section
-        aria-labelledby="settings-accent"
-        className="rounded-[24px] bg-[var(--surface)] border border-[var(--border)] p-5 space-y-4"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <Palette className="w-5 h-5 text-[var(--accent)]" aria-hidden="true" />
-            <div>
-              <h2 id="settings-accent" className="text-lg font-extrabold tracking-tight">
-                Accent Hue
-              </h2>
-              <p className="text-xs text-[var(--muted)]">
-                {accentHue < 0
-                  ? `Editorial Indigo (${accentPreview.accent})`
-                  : `Dynamic Material color (${accentPreview.accent})`}
-              </p>
+        <div className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--border)]">
+          <div>
+            <div className="text-sm font-bold">Dynamic Album Art Colors</div>
+            <div className="text-xs text-[var(--muted)]">
+              Extract accent color automatically from the active track&apos;s artwork
             </div>
           </div>
-
           <button
             type="button"
-            onClick={() => setAccentHue(DEFAULT_ACCENT_HUE)}
-            aria-label="Reset accent hue to default editorial indigo"
-            className="min-h-[48px] px-3.5 rounded-full bg-[var(--surface-raised)] text-xs font-bold inline-flex items-center gap-1.5 hover:bg-[var(--accent)] hover:text-[var(--on-accent)] transition-colors cursor-pointer"
+            onClick={() => setDynamicArtTheme(!dynamicArtTheme)}
+            aria-pressed={dynamicArtTheme}
+            className={`min-h-[40px] px-4 rounded-full text-xs font-extrabold shrink-0 transition-colors cursor-pointer ${
+              dynamicArtTheme
+                ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                : 'bg-[var(--surface-raised)] text-[var(--muted)]'
+            }`}
           >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            Default Indigo
+            {dynamicArtTheme ? 'On' : 'Off'}
           </button>
-        </div>
-
-        <div className="space-y-2">
-          <input
-            type="range"
-            min={0}
-            max={360}
-            value={accentHue < 0 ? 72 : accentHue}
-            onChange={(e) => setAccentHue(Number(e.target.value))}
-            aria-label="Accent hue slider"
-            className="hugo-slider w-full rounded-full"
-            style={{
-              background:
-                'linear-gradient(to right, #ff4d4d, #ffcc00, #c9fb00, #00e68a, #00c8ff, #6d5dfc, #ff4dc4, #ff4d4d)',
-              height: '14px',
-            }}
-          />
-          <div className="flex justify-between text-[11px] font-semibold text-[var(--muted)]">
-            <span>0°</span>
-            <span>Current: {accentHue < 0 ? 'Monochrome' : `${accentHue}°`}</span>
-            <span>360°</span>
-          </div>
         </div>
       </section>
 
@@ -311,6 +277,47 @@ export function SettingsScreen({ onBackToWebsite }: { onBackToWebsite?: () => vo
         </div>
       </section>
 
+      {/* Crossfade / Gapless Transitions */}
+      <section
+        aria-labelledby="settings-crossfade"
+        className="rounded-[24px] bg-[var(--surface)] border border-[var(--border)] p-5 space-y-4"
+      >
+        <div>
+          <h2 id="settings-crossfade" className="text-lg font-extrabold tracking-tight">
+            Transitions &amp; Crossfade
+          </h2>
+          <p className="text-xs text-[var(--muted)]">
+            Smoothly blend into the next track before the current one ends
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {[
+            { label: 'Gapless (Off)', value: 0 },
+            { label: '2 sec', value: 2 },
+            { label: '4 sec', value: 4 },
+            { label: '6 sec', value: 6 },
+          ].map((opt) => {
+            const active = crossfadeSeconds === opt.value;
+            return (
+              <button
+                key={opt.label}
+                type="button"
+                onClick={() => setCrossfadeSeconds(opt.value)}
+                aria-pressed={active}
+                className={`min-h-[48px] rounded-[16px] text-sm font-bold border transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[var(--accent)] text-[var(--on-accent)] border-transparent'
+                    : 'bg-[var(--surface-raised)]/60 text-[var(--text)] border-[var(--border)] hover:bg-[var(--surface-raised)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {/* Sleep Timer */}
       <section
         aria-labelledby="settings-sleep"
@@ -370,7 +377,7 @@ export function SettingsScreen({ onBackToWebsite }: { onBackToWebsite?: () => vo
               About Hugo Music
             </h2>
             <p className="text-xs text-[var(--muted)]">
-              Version 4.2.2 · Web Player · gauravb.com.np
+              Version 4.2.2 · Web Player · flexy32.github.io/hugomusic
             </p>
           </div>
         </div>
@@ -378,9 +385,9 @@ export function SettingsScreen({ onBackToWebsite }: { onBackToWebsite?: () => vo
         <div className="rounded-[18px] bg-[var(--surface-raised)]/65 p-4 text-sm text-[var(--muted)] leading-relaxed flex items-start gap-2.5">
           <Info className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" aria-hidden="true" />
           <div>
-            Visual style and player experience inspired by and crediting{' '}
-            <strong className="text-[var(--text)]">LastWave</strong>, open-source music player
-            software released under the{' '}
+            Visual style and player experience inspired by and crediting the original{' '}
+            <strong className="text-[var(--text)]">LastWave-Native</strong> project, open-source
+            music player software released under the{' '}
             <strong className="text-[var(--text)]">GPL-3.0</strong> license.
           </div>
         </div>

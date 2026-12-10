@@ -6,7 +6,7 @@
   --surface: #FAFAFA;
   --surface-raised: #F1F1F1;
   --text: #000000;
-  --muted: #6F6F6F;
+  --muted: #5E5E5E;
   --border: rgba(0, 0, 0, 0.09);
   --glass-bg: rgba(255, 255, 255, 0.84);
   --glass-strong: rgba(255, 255, 255, 0.92);
@@ -21,7 +21,7 @@
   --surface: #FAFAFA;
   --surface-raised: #F1F1F1;
   --text: #000000;
-  --muted: #6F6F6F;
+  --muted: #5E5E5E;
   --border: rgba(0, 0, 0, 0.09);
   --glass-bg: rgba(255, 255, 255, 0.84);
   --glass-strong: rgba(255, 255, 255, 0.92);
@@ -160,37 +160,23 @@ input[type="range"].hugo-slider::-moz-range-thumb {
   display: none;
 }
 
-/* Editorial Coffee / Espresso Theme Tokens for Landing Website */
-.coffee-theme-dark {
-  --bg: #120D0A;
-  --surface: #1B1410;
-  --surface-raised: #261C16;
-  --text: #FFFFFF;
-  --muted: #B8A99D;
-  --border: rgba(232, 213, 196, 0.12);
-  --glass-bg: rgba(27, 20, 16, 0.82);
-  --glass-strong: rgba(18, 13, 10, 0.88);
-  --accent: #C89B6E;
-  --on-accent: #120D0A;
-  --accent-soft: rgba(200, 155, 110, 0.14);
-  --coffee-deep: #5C3A24;
-  --coffee-crema: #E5CBB0;
-  --shadow-lg: 0 30px 70px rgba(5, 3, 2, 0.72);
+@keyframes tabEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-.coffee-theme-light {
-  --bg: #FAF7F2;
-  --surface: #FFFFFF;
-  --surface-raised: #EFE7DC;
-  --text: #1A120D;
-  --muted: #6E5B4F;
-  --border: rgba(42, 27, 18, 0.11);
-  --glass-bg: rgba(255, 255, 255, 0.86);
-  --glass-strong: rgba(250, 247, 242, 0.92);
-  --accent: #6F452B;
-  --on-accent: #FFFFFF;
-  --accent-soft: rgba(111, 69, 43, 0.11);
-  --coffee-deep: #3B2314;
-  --coffee-crema: #C89B6E;
-  --shadow-lg: 0 24px 54px rgba(26, 18, 13, 0.12);
+.animate-tab-enter {
+  animation: tabEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-tab-enter {
+    animation: none;
+  }
 }

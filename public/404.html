@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hugo Music</title>
+    <script>
+      (function () {
+        var path = window.location.pathname || '/';
+        var base = path.indexOf('/hugomusic') === 0 ? '/hugomusic/' : '/';
+        var wantsPlayer = /player/i.test(path);
+        var target = base + (wantsPlayer ? '#/player' : '');
+        window.location.replace(target);
+      })();
+    </script>
+  </head>
+  <body>
+    <noscript>
+      <p>Redirecting to <a href="/hugomusic/#/player">Hugo Music</a>…</p>
+    </noscript>
+  </body>
+</html>

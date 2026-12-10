@@ -1,4 +1,17 @@
-import { Heart, Loader2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+import {
+  AlertCircle,
+  Heart,
+  Loader2,
+  Pause,
+  Play,
+  Repeat,
+  Repeat1,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { usePlayerStore } from '../store/usePlayerStore';
 import { formatTime } from '../utils/format';
 import { TrackArtworkCard } from './TrackArtworkCard';
@@ -10,11 +23,19 @@ export function MiniPlayer() {
   const currentTime = usePlayerStore((s) => s.currentTime);
   const duration = usePlayerStore((s) => s.duration);
   const audioLoading = usePlayerStore((s) => s.audioLoading);
+  const audioError = usePlayerStore((s) => s.audioError);
+  const shuffle = usePlayerStore((s) => s.shuffle);
+  const repeat = usePlayerStore((s) => s.repeat);
+  const volume = usePlayerStore((s) => s.volume);
   const likedIds = usePlayerStore((s) => s.likedIds);
 
   const togglePlay = usePlayerStore((s) => s.togglePlay);
   const nextTrack = usePlayerStore((s) => s.nextTrack);
   const previousTrack = usePlayerStore((s) => s.previousTrack);
+  const requestSeek = usePlayerStore((s) => s.requestSeek);
+  const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
+  const cycleRepeat = usePlayerStore((s) => s.cycleRepeat);
+  const setVolume = usePlayerStore((s) => s.setVolume);
   const toggleLike = usePlayerStore((s) => s.toggleLike);
   const setNowPlayingOpen = usePlayerStore((s) => s.setNowPlayingOpen);
 
@@ -32,13 +53,43 @@ export function MiniPlayer() {
       aria-label="Mini player"
     >
       <div className="max-w-4xl mx-auto glass-panel rounded-[22px] overflow-hidden shadow-[var(--shadow-lg)]">
-        {/* Progress bar at top edge */}
-        <div className="h-[3px] w-full bg-[var(--surface-raised)]">
+        {/* Interactive Seek Bar at top edge */}
+        <div className="relative h-2 w-full bg-[var(--surface-raised)] group flex items-center">
           <div
-            className="h-full bg-[var(--accent)] transition-[width] duration-200"
+            className="h-full bg-[var(--accent)] transition-[width] duration-150 pointer-events-none"
             style={{ width: `${pct}%` }}
           />
+          <input
+            type="range"
+            min={0}
+            max={total}
+            step={0.1}
+            value={Math.min(currentTime, total)}
+            onChange={(e) => requestSeek(Number(e.target.value))}
+            aria-label="Seek track position"
+            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          />
         </div>
+
+        {/* Audio Error Notice */}
+        {audioError && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 px-3 py-1.5 bg-red-500/12 border-b border-red-500/25 text-xs text-red-600 dark:text-red-300"
+          >
+            <span className="flex items-center gap-1.5 min-w-0 truncate">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{audioError}</span>
+            </span>
+            <button
+              type="button"
+              onClick={togglePlay}
+              className="font-bold underline shrink-0 cursor-pointer px-1"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         <div className="flex items-center justify-between gap-2 p-2 pl-2.5">
           <button
@@ -82,6 +133,20 @@ export function MiniPlayer() {
 
             <button
               type="button"
+              onClick={toggleShuffle}
+              aria-label={shuffle ? 'Disable shuffle' : 'Enable shuffle'}
+              aria-pressed={shuffle}
+              className={`hidden md:flex min-w-[40px] min-h-[40px] items-center justify-center rounded-full transition-colors cursor-pointer ${
+                shuffle
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'text-[var(--muted)] hover:text-[var(--text)]'
+              }`}
+            >
+              <Shuffle className="w-4 h-4" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
               onClick={previousTrack}
               aria-label="Previous track"
               className="hidden sm:flex min-w-[44px] min-h-[44px] items-center justify-center rounded-full text-[var(--text)] hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
@@ -112,6 +177,48 @@ export function MiniPlayer() {
             >
               <SkipForward className="w-5 h-5" aria-hidden="true" />
             </button>
+
+            <button
+              type="button"
+              onClick={cycleRepeat}
+              aria-label={`Repeat mode: ${repeat}`}
+              className={`hidden md:flex min-w-[40px] min-h-[40px] items-center justify-center rounded-full transition-colors cursor-pointer ${
+                repeat !== 'off'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'text-[var(--muted)] hover:text-[var(--text)]'
+              }`}
+            >
+              {repeat === 'one' ? (
+                <Repeat1 className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Repeat className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+
+            <div className="hidden lg:flex items-center gap-1.5 pl-1">
+              <button
+                type="button"
+                onClick={() => setVolume(volume === 0 ? 0.85 : 0)}
+                aria-label={volume === 0 ? 'Unmute audio' : 'Mute audio'}
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
+              >
+                {volume === 0 ? (
+                  <VolumeX className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Volume2 className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={volume}
+                onChange={(e) => setVolume(Number(e.target.value))}
+                aria-label="Volume"
+                className="hugo-slider w-20"
+              />
+            </div>
           </div>
         </div>
       </div>
