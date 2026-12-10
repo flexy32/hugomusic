@@ -8,6 +8,7 @@ import {
   Moon,
   ScanSearch,
   SlidersHorizontal,
+  Sparkles,
   Sun,
 } from 'lucide-react';
 import type { NavTab } from '../types/music';
@@ -27,6 +28,7 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: typeof Compass }[] = [
   { id: 'search', label: 'Search', icon: ScanSearch },
   { id: 'playlists', label: 'Playlists', icon: Library },
   { id: 'stats', label: 'Stats', icon: Activity },
+  { id: 'lab', label: 'Lab', icon: Sparkles },
   { id: 'settings', label: 'Settings', icon: SlidersHorizontal },
 ];
 
@@ -144,7 +146,7 @@ export function Navigation({ activeTab, onSelectTab, likedCount, onBackToWebsite
         className="min-[901px]:hidden fixed bottom-0 inset-x-0 z-30 glass-bar border-t px-2 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))]"
         aria-label="Mobile navigation"
       >
-        <div className="grid grid-cols-5 gap-1 max-w-lg mx-auto">
+        <div className="grid grid-cols-6 gap-1 max-w-lg mx-auto">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const isActive = activeTab === id;
             return (

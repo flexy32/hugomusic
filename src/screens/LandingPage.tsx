@@ -6,6 +6,7 @@ import { HugoLogo } from '../components/HugoLogo';
 
 interface LandingPageProps {
   onLaunchPlayer: (autoPlayNeonTide?: boolean) => void;
+  onLaunchLab?: () => void;
 }
 
 type ActivePanel = 'features' | 'studio' | 'install' | 'about' | 'lyrics' | null;
@@ -22,7 +23,7 @@ const ANDROID_APK_URL =
 const GITHUB_REPO_URL = 'https://github.com/flexy32/hugomusic';
 const GITHUB_RELEASES_URL = 'https://github.com/flexy32/hugomusic/releases';
 
-export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
+export function LandingPage({ onLaunchPlayer, onLaunchLab }: LandingPageProps) {
   const [activePanel, setActivePanel] = useState<ActivePanel>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
@@ -234,6 +235,15 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
                 </button>
               );
             })}
+            {onLaunchLab && (
+              <button
+                type="button"
+                onClick={onLaunchLab}
+                className={`text-xs font-semibold tracking-[0.14em] uppercase px-3 py-1.5 rounded-full border border-black/15 bg-black/5 hover:bg-black hover:text-white transition-colors cursor-pointer ${focusRingClass}`}
+              >
+                VEKTOR LAB
+              </button>
+            )}
           </nav>
 
           <div className="flex items-center gap-2.5">
@@ -276,6 +286,18 @@ export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
                 {item.label}
               </button>
             ))}
+            {onLaunchLab && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onLaunchLab();
+                }}
+                className={`w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold text-black hover:bg-black/5 cursor-pointer ${focusRingClass}`}
+              >
+                VEKTOR LAB
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onLaunchPlayer(false)}

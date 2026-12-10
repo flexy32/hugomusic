@@ -13,6 +13,7 @@ import { SearchScreen } from './screens/SearchScreen';
 import { PlaylistsScreen } from './screens/PlaylistsScreen';
 import { StatsScreen } from './screens/StatsScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { LabGalleryScreen } from './screens/LabGalleryScreen';
 
 function isPlayerHash(): boolean {
   if (typeof window === 'undefined') return false;
@@ -89,12 +90,17 @@ export function App() {
   }, [inPlayer, tracks, currentTrackId]);
 
   useEffect(() => {
-    const onHashChange = () => {
+    const syncFromHash = () => {
+      const hash = window.location.hash;
       setInPlayer(isPlayerHash());
+      if (hash === '#/player/lab') {
+        setActiveTab('lab');
+      }
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+    syncFromHash();
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
+  }, [setActiveTab]);
 
   // Global keyboard shortcuts inside the Web Player
   useEffect(() => {
@@ -114,10 +120,10 @@ export function App() {
       if (e.code === 'Space') {
         e.preventDefault();
         state.togglePlay();
-      } else if (e.key === 'ArrowRight') {
+      } else if (e.key === 'ArrowRight' && state.activeTab !== 'lab') {
         e.preventDefault();
         state.requestSeek(Math.min(state.duration || 9999, state.currentTime + 5));
-      } else if (e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' && state.activeTab !== 'lab') {
         e.preventDefault();
         state.requestSeek(Math.max(0, state.currentTime - 5));
       } else if (e.key === 'ArrowUp') {
@@ -146,6 +152,13 @@ export function App() {
     }
   };
 
+  const handleLaunchLab = () => {
+    window.location.hash = '#/player/lab';
+    setActiveTab('lab');
+    setInPlayer(true);
+    window.scrollTo({ top: 0 });
+  };
+
   const handleBackToWebsite = () => {
     window.location.hash = '';
     setInPlayer(false);
@@ -158,7 +171,7 @@ export function App() {
   };
 
   if (!inPlayer) {
-    return <LandingPage onLaunchPlayer={handleLaunchPlayer} />;
+    return <LandingPage onLaunchPlayer={handleLaunchPlayer} onLaunchLab={handleLaunchLab} />;
   }
 
   return (
@@ -170,7 +183,18 @@ export function App() {
         onBackToWebsite={handleBackToWebsite}
       />
 
-      <main className="flex-1 min-w-0 px-4 sm:px-8 pt-6 pb-[160px] min-[901px]:pb-[112px]">
+      <main
+        className={
+          activeTab === 'lab'
+            ? 'flex-1 min-w-0 h-dvh overflow-hidden pb-[140px] min-[901px]:pb-[92px]'
+            : 'flex-1 min-w-0 px-4 sm:px-8 pt-6 pb-[160px] min-[901px]:pb-[112px]'
+        }
+      >
+        {activeTab === 'lab' ? (
+          <div key="lab" className="w-full h-full animate-tab-enter">
+            <LabGalleryScreen />
+          </div>
+        ) : (
         <div key={activeTab} className="max-w-5xl mx-auto animate-tab-enter">
           {activeTab === 'feed' && (
             <FeedScreen
@@ -226,6 +250,7 @@ export function App() {
             <SettingsScreen onBackToWebsite={handleBackToWebsite} />
           )}
         </div>
+        )}
       </main>
 
       <MiniPlayer />
