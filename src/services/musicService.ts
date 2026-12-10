@@ -569,6 +569,22 @@ export const DEMO_TRACKS: Track[] = [
       { time: 22.2, text: 'Glowing till the break of day' },
     ],
   },
+  {
+    id: 'kasari',
+    title: 'Kasari',
+    artist: 'Yabesh Thapa',
+    album: 'Single',
+    duration: 240,
+    audioUrl: './audio/kasari.mp3',
+    moods: ['Chill', 'Night'],
+    bpm: 90,
+    artwork: {
+      gradient: 'linear-gradient(140deg, #f9b233 0%, #c0392b 55%, #2c1810 100%)',
+      glow: 'rgba(192, 57, 43, 0.35)',
+      pattern: 'horizon',
+    },
+    lyrics: [],
+  },
 ];
 
 export const DEMO_MIXES: Mix[] = [
