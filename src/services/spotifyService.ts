@@ -11,6 +11,11 @@
  *   GET /v1/albums/{album_id}
  */
 
+import {
+  getValidSpotifyAccessToken,
+  renewSpotifyAccessToken,
+} from './spotifyAuth';
+
 const TOKEN_STORAGE_KEY = 'hugo-spotify-token';
 const COVER_STORAGE_KEY = 'hugo-spotify-cover';
 const API_BASE = 'https://api.spotify.com/v1';
@@ -223,10 +228,33 @@ function pickLargestImage(values: unknown): SpotifyImage | null {
   return images[0] ?? null;
 }
 
-async function spotifyGet(path: string, token: string): Promise<unknown> {
-  let response: Response;
+interface SpotifyErrorPayload {
+  status?: number;
+  message?: string;
+  reason?: string;
+}
+
+/** Reads the documented ErrorObject: `{ error: { status, message, reason? } }`. */
+async function readSpotifyError(response: Response): Promise<SpotifyErrorPayload> {
   try {
-    response = await fetch(`${API_BASE}${path}`, {
+    const json: unknown = (await response.json()) as unknown;
+    const root = asRecord(json);
+    const error = asRecord(root?.error) ?? root;
+    return {
+      status: typeof error?.status === 'number' ? error.status : response.status,
+      message: typeof error?.message === 'string' ? error.message : undefined,
+      reason: typeof error?.reason === 'string' ? error.reason : undefined,
+    };
+  } catch {
+    return { status: response.status };
+  }
+}
+
+type SpotifyTokenRenewer = () => Promise<string | null>;
+
+async function requestSpotify(path: string, token: string): Promise<Response> {
+  try {
+    return await fetch(`${API_BASE}${path}`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
     });
@@ -234,6 +262,26 @@ async function spotifyGet(path: string, token: string): Promise<unknown> {
     throw new SpotifyApiError(
       'Could not reach Spotify. Check your connection, or an ad/tracker blocker may be blocking api.spotify.com.'
     );
+  }
+}
+
+async function spotifyGet(
+  path: string,
+  token: string,
+  renew?: SpotifyTokenRenewer
+): Promise<unknown> {
+  let response = await requestSpotify(path, token);
+
+  // A token can be revoked before its recorded expiry, so renew it and retry once.
+  if (response.status === 401 && renew) {
+    const renewed = await renew().catch(() => null);
+    if (!renewed) {
+      throw new SpotifyApiError(
+        'Spotify authorization expired. Reconnect Spotify in Settings and try again.',
+        401
+      );
+    }
+    response = await requestSpotify(path, renewed);
   }
 
   if (response.ok) {
@@ -244,15 +292,17 @@ async function spotifyGet(path: string, token: string): Promise<unknown> {
     }
   }
 
+  const apiError = await readSpotifyError(response);
+
   if (response.status === 401) {
     throw new SpotifyApiError(
-      'Spotify rejected the token (401). Access tokens expire after about an hour — paste a fresh one.',
+      'Spotify rejected the token (401). Reconnect Spotify, or paste a fresh access token.',
       401
     );
   }
   if (response.status === 403) {
     throw new SpotifyApiError(
-      'Spotify denied access (403). The token may be missing the playlist-read scopes, or this playlist is private.',
+      'Spotify denied access (403). For Personal apps that usually means: this account is not on the app allowlist (owner + 5 users), the app owner has no Spotify Premium, the token lacks playlist-read scopes, or the playlist is private.',
       403
     );
   }
@@ -263,12 +313,33 @@ async function spotifyGet(path: string, token: string): Promise<unknown> {
     );
   }
   if (response.status === 429) {
+    if (apiError.reason === 'QUOTA_EXCEEDED') {
+      throw new SpotifyApiError(
+        'This Spotify app has used up its daily quota. Requests are paused — wait for the quota to reset instead of retrying.',
+        429
+      );
+    }
     const retryAfter = response.headers.get('Retry-After');
     const wait = retryAfter ? ` Try again in ${retryAfter} seconds.` : ' Try again shortly.';
     throw new SpotifyApiError(`Spotify rate limit reached (429).${wait}`, 429);
   }
+  if (response.status === 400) {
+    throw new SpotifyApiError(
+      apiError.message ?? 'Spotify rejected the request (400). Check the link or ID.',
+      400
+    );
+  }
+  if (response.status >= 500) {
+    throw new SpotifyApiError(
+      `Spotify is having trouble right now (${response.status}). Try again in a moment.`,
+      response.status
+    );
+  }
 
-  throw new SpotifyApiError(`Spotify request failed (${response.status}).`, response.status);
+  throw new SpotifyApiError(
+    apiError.message ?? `Spotify request failed (${response.status}).`,
+    response.status
+  );
 }
 
 /**
@@ -287,14 +358,16 @@ export async function fetchSpotifyCover(
     );
   }
 
-  const token = normalizeSpotifyToken(tokenOverride ?? '') || getSpotifyToken();
+  const pastedToken = normalizeSpotifyToken(tokenOverride ?? '') || getSpotifyToken();
+  const token = pastedToken ?? (await getValidSpotifyAccessToken());
   if (!token) {
-    throw new SpotifyApiError('Add a Spotify access token first.');
+    throw new SpotifyApiError('Connect Spotify in Settings, or paste an access token.');
   }
+  const renew = pastedToken ? undefined : renewSpotifyAccessToken;
 
   if (ref.type === 'playlist') {
     // GET /v1/playlists/{playlist_id}/images returns a bare array of images.
-    const payload = await spotifyGet(`/playlists/${ref.id}/images`, token);
+    const payload = await spotifyGet(`/playlists/${ref.id}/images`, token, renew);
     const image = pickLargestImage(payload);
     if (!image) {
       throw new SpotifyApiError(
@@ -311,8 +384,8 @@ export async function fetchSpotifyCover(
     };
   }
 
-  // GET /v1/albums/{album_id} returns the album object, including `images` and `name`.
-  const payload = await spotifyGet(`/albums/${ref.id}`, token);
+  // GET /v1/albums/{id} returns the album object, including `images` and `name`.
+  const payload = await spotifyGet(`/albums/${ref.id}`, token, renew);
   const album = asRecord(payload);
   const image = pickLargestImage(album?.images);
   if (!image) {
