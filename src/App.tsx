@@ -4,6 +4,7 @@ import { usePlayerStore } from './store/usePlayerStore';
 import { useAudioEngine } from './hooks/useAudioEngine';
 import type { MoodId } from './types/music';
 import { applyThemeToDocument, extractHueFromGradient } from './utils/theme';
+import { consumeSpotifyReturnView } from './services/spotifyAuth';
 import { Navigation } from './components/Navigation';
 import { MiniPlayer } from './components/MiniPlayer';
 import { NowPlayingModal } from './components/NowPlayingModal';
@@ -104,6 +105,15 @@ export function App() {
     window.addEventListener('hashchange', syncFromHash);
     return () => window.removeEventListener('hashchange', syncFromHash);
   }, [setActiveTab]);
+
+  // After Spotify redirects back, open Settings so the connection result or
+  // the failure reason is visible instead of silently landing on Feed.
+  useEffect(() => {
+    if (!inPlayer) return;
+    if (consumeSpotifyReturnView()) {
+      setActiveTab('settings');
+    }
+  }, [inPlayer, setActiveTab]);
 
   // Global keyboard shortcuts inside the Web Player
   useEffect(() => {

@@ -19,6 +19,7 @@ const SESSION_KEY = 'hugo-spotify-auth';
 const VERIFIER_KEY = 'hugo-spotify-pkce-verifier';
 const STATE_KEY = 'hugo-spotify-pkce-state';
 const RETURN_HASH_KEY = 'hugo-spotify-return-hash';
+const RETURN_VIEW_KEY = 'hugo-spotify-return-view';
 const ERROR_KEY = 'hugo-spotify-auth-error';
 
 export const SPOTIFY_AUTH_EVENT = 'hugo-spotify-auth-changed';
@@ -35,6 +36,7 @@ export interface SpotifyRedirectParams {
   code?: string;
   state?: string;
   error?: string;
+  errorDescription?: string;
 }
 
 interface SpotifyTokenResponse {
@@ -196,13 +198,29 @@ export function captureSpotifyRedirect(): SpotifyRedirectParams | null {
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
   const error = url.searchParams.get('error');
+  const errorDescription = url.searchParams.get('error_description');
   if (!code && !error) return null;
 
   const returnHash = safeGet(window.sessionStorage, RETURN_HASH_KEY) ?? '#/player';
+  // Let the app reopen Settings so the result (or the reason it failed) is visible.
+  safeSet(window.sessionStorage, RETURN_VIEW_KEY, '1');
   url.search = '';
   window.history.replaceState({}, '', `${url.pathname}${returnHash}`);
 
-  return { code: code ?? undefined, state: state ?? undefined, error: error ?? undefined };
+  return {
+    code: code ?? undefined,
+    state: state ?? undefined,
+    error: error ?? undefined,
+    errorDescription: errorDescription ?? undefined,
+  };
+}
+
+/** True once, right after Spotify redirects back, so App can open Settings. */
+export function consumeSpotifyReturnView(): boolean {
+  const flag = safeGet(window.sessionStorage, RETURN_VIEW_KEY);
+  if (!flag) return false;
+  safeRemove(window.sessionStorage, RETURN_VIEW_KEY);
+  return true;
 }
 
 async function requestToken(body: URLSearchParams): Promise<SpotifyTokenResponse | null> {
@@ -227,10 +245,27 @@ async function requestToken(body: URLSearchParams): Promise<SpotifyTokenResponse
   const payload = json && typeof json === 'object' ? (json as SpotifyTokenResponse) : {};
 
   if (!response.ok) {
-    const reason = payload.error_description ?? payload.error ?? `HTTP ${response.status}`;
-    throw new Error(`Spotify token exchange failed: ${reason}`);
+    const code = payload.error ?? `http_${response.status}`;
+    throw new Error(describeAuthError(code, payload.error_description));
   }
   return payload;
+}
+
+/** Turns OAuth/API error codes into a message that names the fix. */
+function describeAuthError(code: string, description?: string): string {
+  const base =
+    code === 'access_denied'
+      ? 'Spotify access was denied. In the Spotify dashboard, open User Management and add this account (owner plus up to 5 users), then try again.'
+      : code === 'invalid_client' || code === 'unauthorized_client'
+        ? 'Spotify rejected this app. Check that the Client ID in src/config/spotify.ts matches the dashboard and that the app is active.'
+        : code === 'redirect_uri_mismatch' || code === 'invalid_redirect_uri'
+          ? 'The Redirect URI does not match the Spotify dashboard. Add the exact URI shown in Settings, including the trailing slash.'
+          : code === 'invalid_grant'
+            ? 'Spotify rejected the authorization code. It may have expired or already been used — try connecting again.'
+            : code === 'server_error' || code === 'temporarily_unavailable'
+              ? 'Spotify is having a temporary problem. Try connecting again in a moment.'
+              : `Spotify authorization failed (${code}).`;
+  return description ? `${base} Spotify said: ${description}` : base;
 }
 
 function toSession(payload: SpotifyTokenResponse, previousRefreshToken?: string): SpotifyAuthSession {
@@ -249,7 +284,11 @@ function toSession(payload: SpotifyTokenResponse, previousRefreshToken?: string)
 /** Completes the PKCE exchange after Spotify redirects back to the app. */
 export async function completeSpotifyLogin(params: SpotifyRedirectParams): Promise<void> {
   if (params.error) {
-    safeSet(window.localStorage, ERROR_KEY, `Spotify authorization failed (${params.error}).`);
+    safeSet(
+      window.localStorage,
+      ERROR_KEY,
+      describeAuthError(params.error, params.errorDescription)
+    );
     cleanupPkce();
     notifyAuthChange();
     return;

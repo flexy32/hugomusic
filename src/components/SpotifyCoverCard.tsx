@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
+  AlertTriangle,
   Check,
+  Copy,
   Disc3,
   ExternalLink,
   Image as ImageIcon,
@@ -78,6 +80,8 @@ export function SpotifyCoverCard() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const redirectUri = getSpotifyRedirectUri();
 
   const [tracksByAlbum, setTracksByAlbum] = useState<Record<string, SpotifyTrack[]>>({});
   const [tracksLoading, setTracksLoading] = useState<string | null>(null);
@@ -115,6 +119,16 @@ export function SpotifyCoverCard() {
     setNotice('Disconnected from Spotify.');
   };
 
+  const handleCopyRedirect = async () => {
+    try {
+      await navigator.clipboard.writeText(redirectUri);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setError('Could not copy automatically. Select the redirect URI and copy it manually.');
+    }
+  };
+
   const handleResourceChange = (value: string) => {
     setResourceInput(value);
     const parsed = parseSpotifyResource(value, resourceType);
@@ -127,7 +141,13 @@ export function SpotifyCoverCard() {
     setHasToken(Boolean(saved));
     setTokenInput('');
     setError(null);
-    setNotice(saved ? 'Token saved in this browser.' : 'Token cleared.');
+    setNotice(
+      saved
+        ? connected
+          ? 'Token saved. Your connected session still takes priority.'
+          : 'Token saved in this browser.'
+        : 'Token cleared.'
+    );
   };
 
   const handleClearToken = () => {
@@ -158,10 +178,14 @@ export function SpotifyCoverCard() {
       setTracksByAlbum({});
 
       const label = batch.covers.length === 1 ? 'cover' : 'covers';
+      const hasAlbum = batch.covers.some((cover) => cover.type === 'album');
+      const base = batch.skipped.length
+        ? `Loaded ${batch.covers.length} ${label}. Skipped: ${batch.skipped.join(' · ')}`
+        : `Loaded ${batch.covers.length} ${label}.`;
       setNotice(
-        batch.skipped.length
-          ? `Loaded ${batch.covers.length} ${label}. Skipped: ${batch.skipped.join(' · ')}`
-          : `Loaded ${batch.covers.length} ${label}. Album covers include track lists.`
+        hasAlbum && !batch.skipped.length
+          ? `${base} Use Tracks on an album to preview its track list.`
+          : base
       );
     } catch (err) {
       setError(
@@ -264,13 +288,22 @@ export function SpotifyCoverCard() {
         ) : null}
       </div>
 
+      <p className="text-[11px] leading-relaxed text-[var(--muted)]">
+        {connected
+          ? 'Requests use your connected Spotify session, which refreshes automatically.'
+          : hasToken
+            ? 'Requests use the access token saved in this browser.'
+            : 'No Spotify credential yet — connect below, or paste a token manually.'}
+      </p>
+
       {/* OAuth (PKCE) connection */}
       {connected ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] bg-[var(--accent-soft)] border border-[var(--accent)]/30 px-4 py-3">
           <div className="min-w-0">
             <div className="text-sm font-bold">Connected to Spotify</div>
             <div className="text-[11px] text-[var(--muted)]">
-              Tokens refresh automatically in this browser.
+              Requests refresh automatically.
+              {hasToken ? ' Your saved token is ignored while connected.' : ''}
             </div>
           </div>
           <button
@@ -299,9 +332,27 @@ export function SpotifyCoverCard() {
           </button>
           <p className="text-[11px] leading-relaxed text-[var(--muted)]">
             Personal app: only the owner and up to 5 allowlisted accounts can connect, and the
-            owner needs Spotify Premium. Add{' '}
-            <code className="text-[var(--text)]">{getSpotifyRedirectUri()}</code> under Redirect
-            URIs in the Spotify dashboard first. Login uses PKCE — no Client Secret in the browser.
+            owner needs Spotify Premium. Register this exact Redirect URI in the Spotify dashboard:
+          </p>
+          <div className="flex items-center gap-2 min-w-0">
+            <code className="text-[11px] text-[var(--text)] bg-[var(--surface-raised)]/60 border border-[var(--border)] rounded-[10px] px-2.5 py-1.5 truncate min-w-0 flex-1">
+              {redirectUri}
+            </code>
+            <button
+              type="button"
+              onClick={() => void handleCopyRedirect()}
+              className="min-h-[44px] shrink-0 px-3 rounded-full bg-[var(--surface-raised)] border border-[var(--border)] text-[11px] font-bold inline-flex items-center gap-1.5 hover:text-[var(--accent)] transition-colors cursor-pointer"
+            >
+              {copied ? (
+                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+          <p className="text-[11px] leading-relaxed text-[var(--muted)]">
+            Login uses PKCE — no Client Secret in the browser.
           </p>
         </div>
       )}
@@ -353,7 +404,8 @@ export function SpotifyCoverCard() {
             Quick-test only: the token is stored in this browser&apos;s localStorage and sent
             directly to api.spotify.com. Spotify tokens expire after about an hour. Private
             playlists need the <code className="text-[var(--text)]">playlist-read-private</code>{' '}
-            scope.
+            scope. A connected session is used first, so remove the saved token if you want the
+            pasted one to win.
           </p>
         </form>
       </details>
@@ -506,6 +558,13 @@ export function SpotifyCoverCard() {
                       {cover.width && cover.height ? ` · ${cover.width}×${cover.height}` : ''}
                     </div>
                   </div>
+
+                  {cover.warning && (
+                    <p className="text-[11px] leading-relaxed text-amber-600 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-[12px] px-2.5 py-2 flex items-start gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span className="min-w-0">{cover.warning}</span>
+                    </p>
+                  )}
 
                   <div className="flex flex-wrap items-center gap-2">
                     {cover.type === 'album' && (

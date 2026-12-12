@@ -44,6 +44,8 @@ export interface SpotifyCover {
   subtitle?: string;
   year?: string;
   totalTracks?: number;
+  /** Non-fatal issue, e.g. public preview used because the token was rejected. */
+  warning?: string;
   fetchedAt: number;
 }
 
@@ -95,6 +97,8 @@ export function normalizeSpotifyToken(raw: string): string {
     .trim()
     .replace(/^authorization:\s*/i, '')
     .replace(/^bearer\s+/i, '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
     .trim();
 }
 
@@ -321,14 +325,31 @@ function coverKey(ref: Pick<SpotifyResourceRef, 'type' | 'id'>): string {
   return `${ref.type}:${ref.id}`;
 }
 
-/** Resolves a pasted token first, then the PKCE session. */
+/**
+ * Resolves which credential a request should use.
+ *
+ * Precedence: a token typed into the input for this request, then the connected
+ * PKCE session (it can refresh), then a token saved from the manual fallback.
+ * The session must win over a saved token, otherwise an expired pasted token
+ * silently blocks a freshly connected account.
+ */
 async function resolveSpotifyContext(tokenOverride?: string): Promise<SpotifyRequestContext> {
-  const pastedToken = normalizeSpotifyToken(tokenOverride ?? '') || getSpotifyToken();
-  const token = pastedToken ?? (await getValidSpotifyAccessToken());
-  if (!token) {
-    throw new SpotifyApiError('Connect Spotify in Settings, or paste an access token.');
+  const explicitToken = normalizeSpotifyToken(tokenOverride ?? '');
+  if (explicitToken) {
+    return { token: explicitToken };
   }
-  return { token, renew: pastedToken ? undefined : renewSpotifyAccessToken };
+
+  const sessionToken = await getValidSpotifyAccessToken().catch(() => null);
+  if (sessionToken) {
+    return { token: sessionToken, renew: renewSpotifyAccessToken };
+  }
+
+  const savedToken = getSpotifyToken();
+  if (savedToken) {
+    return { token: savedToken };
+  }
+
+  throw new SpotifyApiError('Connect Spotify in Settings, or paste an access token.');
 }
 
 function toAlbumCover(
@@ -467,24 +488,87 @@ async function spotifyGet(
   );
 }
 
+function toApiError(error: unknown, fallbackMessage: string): SpotifyApiError {
+  return error instanceof SpotifyApiError ? error : new SpotifyApiError(fallbackMessage);
+}
+
+interface SpotifyOEmbed {
+  title?: string;
+  coverUrl?: string;
+  width?: number;
+  height?: number;
+}
+
+/**
+ * Public Spotify embed metadata (open.spotify.com/oembed).
+ *
+ * Used only as a fallback for public links: it needs no token and returns the
+ * display title and cover. Private content still requires the Web API.
+ */
+async function fetchSpotifyOEmbed(
+  type: SpotifyResourceType,
+  id: string
+): Promise<SpotifyOEmbed | null> {
+  try {
+    const target = `https://open.spotify.com/${type}/${id}`;
+    const response = await fetch(
+      `https://open.spotify.com/oembed?url=${encodeURIComponent(target)}`,
+      { cache: 'no-store' }
+    );
+    if (!response.ok) return null;
+    const record = asRecord((await response.json()) as unknown);
+    if (!record) return null;
+    return {
+      title: typeof record.title === 'string' ? record.title : undefined,
+      coverUrl:
+        typeof record.thumbnail_url === 'string' && record.thumbnail_url.startsWith('https://')
+          ? record.thumbnail_url
+          : undefined,
+      width: typeof record.thumbnail_width === 'number' ? record.thumbnail_width : undefined,
+      height: typeof record.thumbnail_height === 'number' ? record.thumbnail_height : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function fetchAlbumCover(
   ref: SpotifyResourceRef,
   context: SpotifyRequestContext
 ): Promise<SpotifyCover> {
-  // GET /v1/albums/{id} returns the album object, including `images` and `name`.
-  const payload = await spotifyGet(`/albums/${ref.id}`, context.token, context.renew);
-  const album = asRecord(payload);
-  const cover = album ? toAlbumCover(ref, album) : null;
-  if (!cover) {
-    throw new SpotifyApiError('That album has no cover image available.');
+  try {
+    // GET /v1/albums/{id} returns the album object, including `images` and `name`.
+    const payload = await spotifyGet(`/albums/${ref.id}`, context.token, context.renew);
+    const album = asRecord(payload);
+    const cover = album ? toAlbumCover(ref, album) : null;
+    if (!cover) {
+      throw new SpotifyApiError('That album has no cover image available.');
+    }
+    return cover;
+  } catch (error) {
+    const apiError = toApiError(error, 'Could not load that album.');
+    const fallback = await fetchSpotifyOEmbed('album', ref.id);
+    if (fallback?.coverUrl) {
+      return {
+        id: ref.id,
+        type: 'album',
+        url: fallback.coverUrl,
+        width: fallback.width,
+        height: fallback.height,
+        title: fallback.title,
+        warning: `Loaded a public preview because the Spotify metadata request failed: ${apiError.message}`,
+        fetchedAt: Date.now(),
+      };
+    }
+    throw apiError;
   }
-  return cover;
 }
 
 interface SpotifyPlaylistMeta {
   title?: string;
   owner?: string;
   totalTracks?: number;
+  error?: string;
 }
 
 /**
@@ -500,21 +584,33 @@ async function fetchPlaylistMeta(
 ): Promise<SpotifyPlaylistMeta> {
   try {
     const payload = await spotifyGet(
-      `/playlists/${playlistId}?fields=name,owner(display_name),tracks(total)`,
+      `/playlists/${playlistId}?fields=name,owner(display_name),items(total)`,
       context.token,
       context.renew
     );
     const playlist = asRecord(payload);
-    if (!playlist) return {};
+    if (!playlist) return { error: 'Spotify returned an empty playlist object.' };
     const owner = asRecord(playlist.owner);
+    const items = asRecord(playlist.items);
     const tracks = asRecord(playlist.tracks);
+    const total =
+      typeof items?.total === 'number'
+        ? items.total
+        : typeof tracks?.total === 'number'
+          ? tracks.total
+          : undefined;
     return {
       title: typeof playlist.name === 'string' ? playlist.name : undefined,
       owner: typeof owner?.display_name === 'string' ? owner.display_name : undefined,
-      totalTracks: typeof tracks?.total === 'number' ? tracks.total : undefined,
+      totalTracks: total,
     };
-  } catch {
-    return {};
+  } catch (error) {
+    return {
+      error:
+        error instanceof SpotifyApiError
+          ? error.message
+          : 'Playlist details could not be loaded.',
+    };
   }
 }
 
@@ -522,25 +618,47 @@ async function fetchPlaylistCover(
   ref: SpotifyResourceRef,
   context: SpotifyRequestContext
 ): Promise<SpotifyCover> {
-  // GET /v1/playlists/{playlist_id}/images returns a bare array of images.
-  const payload = await spotifyGet(`/playlists/${ref.id}/images`, context.token, context.renew);
-  const image = pickLargestImage(payload);
-  if (!image) {
-    throw new SpotifyApiError(
-      `Playlist ${ref.id} has no cover image yet. Spotify playlists without a custom cover return an empty list.`
-    );
+  let image: SpotifyImage | null = null;
+  let imageError: SpotifyApiError | null = null;
+
+  try {
+    // GET /v1/playlists/{playlist_id}/images returns a bare array of images.
+    const payload = await spotifyGet(`/playlists/${ref.id}/images`, context.token, context.renew);
+    image = pickLargestImage(payload);
+  } catch (error) {
+    imageError = toApiError(error, 'Could not load that playlist cover.');
   }
 
   const meta = await fetchPlaylistMeta(ref.id, context);
+  const fallback =
+    !image || !meta.title ? await fetchSpotifyOEmbed('playlist', ref.id) : null;
+  const url = image?.url ?? fallback?.coverUrl;
+
+  if (!url) {
+    throw (
+      imageError ??
+      new SpotifyApiError(
+        `Playlist ${ref.id} has no cover image yet, and Spotify did not return a public preview. Private playlists need the playlist-read scopes.`
+      )
+    );
+  }
+
+  const warning = imageError
+    ? `Loaded a public preview because the Spotify API request failed: ${imageError.message}`
+    : !meta.title && !fallback?.title
+      ? meta.error ?? 'Playlist name unavailable.'
+      : undefined;
+
   return {
     id: ref.id,
     type: 'playlist',
-    url: image.url,
-    width: image.width,
-    height: image.height,
-    title: meta.title,
+    url,
+    width: image?.width ?? fallback?.width,
+    height: image?.height ?? fallback?.height,
+    title: meta.title ?? fallback?.title,
     subtitle: meta.owner ? `By ${meta.owner}` : undefined,
     totalTracks: meta.totalTracks,
+    warning,
     fetchedAt: Date.now(),
   };
 }
@@ -565,7 +683,7 @@ export async function fetchSpotifyCovers(
   }
   if (refs.length > MAX_SPOTIFY_RESOURCES) {
     throw new SpotifyApiError(
-      `Spotify accepts up to ${MAX_SPOTIFY_RESOURCES} album IDs per request. Remove some links and try again.`
+      `Spotify previews support up to ${MAX_SPOTIFY_RESOURCES} links per batch. Remove some links and try again.`
     );
   }
 
@@ -613,7 +731,25 @@ export async function fetchSpotifyCovers(
       });
     } catch (error) {
       const apiError = recordFailure(error);
-      albumRefs.forEach((ref) => skipped.push(`album ${ref.id}: ${apiError.message}`));
+      // Fall back to Spotify's public embed metadata so public albums still
+      // preview when the token is expired or the Web API request is blocked.
+      for (const ref of albumRefs) {
+        const fallback = await fetchSpotifyOEmbed('album', ref.id);
+        if (fallback?.coverUrl) {
+          found.set(coverKey(ref), {
+            id: ref.id,
+            type: 'album',
+            url: fallback.coverUrl,
+            width: fallback.width,
+            height: fallback.height,
+            title: fallback.title,
+            warning: `Loaded a public preview because the Spotify metadata request failed: ${apiError.message}`,
+            fetchedAt: Date.now(),
+          });
+        } else {
+          skipped.push(`album ${ref.id}: ${apiError.message}`);
+        }
+      }
     }
   }
 
