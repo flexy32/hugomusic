@@ -16,6 +16,7 @@ import {
 import type { ThemeMode } from '../types/music';
 import { resolveTheme } from '../utils/theme';
 import { HugoLogo } from '../components/HugoLogo';
+import { SpotifyCoverCard } from '../components/SpotifyCoverCard';
 
 const THEME_OPTIONS: { id: ThemeMode; label: string; desc: string; swatch: string }[] = [
   { id: 'system', label: 'System', desc: 'Follow OS', swatch: 'linear-gradient(135deg, #FFFFFF 50%, #0A0A0A 50%)' },
@@ -364,6 +365,9 @@ export function SettingsScreen({ onBackToWebsite }: { onBackToWebsite?: () => vo
           })}
         </div>
       </section>
+
+      {/* Spotify cover art (token-based, metadata only) */}
+      <SpotifyCoverCard />
 
       {/* About Section */}
       <section
