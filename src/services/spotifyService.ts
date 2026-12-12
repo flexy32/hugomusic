@@ -11,6 +11,7 @@
  *   GET /v1/albums/{id}
  *   GET /v1/albums/{id}/tracks?limit=50
  *   GET /v1/playlists/{playlist_id}/images
+ *   GET /v1/playlists/{id}?fields=…      (optional name/owner/track count)
  *
  * Only covers and read-only metadata are used. Spotify audio is never played.
  */
@@ -480,6 +481,43 @@ async function fetchAlbumCover(
   return cover;
 }
 
+interface SpotifyPlaylistMeta {
+  title?: string;
+  owner?: string;
+  totalTracks?: number;
+}
+
+/**
+ * Best-effort playlist metadata.
+ *
+ * `GET /v1/playlists/{id}/images` returns only images, so the display name,
+ * owner, and track count are read from the playlist object when the token has
+ * access. Failure here never blocks the cover itself.
+ */
+async function fetchPlaylistMeta(
+  playlistId: string,
+  context: SpotifyRequestContext
+): Promise<SpotifyPlaylistMeta> {
+  try {
+    const payload = await spotifyGet(
+      `/playlists/${playlistId}?fields=name,owner(display_name),tracks(total)`,
+      context.token,
+      context.renew
+    );
+    const playlist = asRecord(payload);
+    if (!playlist) return {};
+    const owner = asRecord(playlist.owner);
+    const tracks = asRecord(playlist.tracks);
+    return {
+      title: typeof playlist.name === 'string' ? playlist.name : undefined,
+      owner: typeof owner?.display_name === 'string' ? owner.display_name : undefined,
+      totalTracks: typeof tracks?.total === 'number' ? tracks.total : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
 async function fetchPlaylistCover(
   ref: SpotifyResourceRef,
   context: SpotifyRequestContext
@@ -492,12 +530,17 @@ async function fetchPlaylistCover(
       `Playlist ${ref.id} has no cover image yet. Spotify playlists without a custom cover return an empty list.`
     );
   }
+
+  const meta = await fetchPlaylistMeta(ref.id, context);
   return {
     id: ref.id,
     type: 'playlist',
     url: image.url,
     width: image.width,
     height: image.height,
+    title: meta.title,
+    subtitle: meta.owner ? `By ${meta.owner}` : undefined,
+    totalTracks: meta.totalTracks,
     fetchedAt: Date.now(),
   };
 }
