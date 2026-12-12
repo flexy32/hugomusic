@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hugo-music-shell-v2';
+const CACHE_NAME = 'hugo-music-shell-v3';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -39,7 +39,7 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-store' })
         .then((res) => {
           if (res.status === 200) {
             const clone = res.clone();
