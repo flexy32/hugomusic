@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { musicService } from './services/musicService';
 import { usePlayerStore } from './store/usePlayerStore';
 import { useAudioEngine } from './hooks/useAudioEngine';
@@ -13,7 +13,10 @@ import { SearchScreen } from './screens/SearchScreen';
 import { PlaylistsScreen } from './screens/PlaylistsScreen';
 import { StatsScreen } from './screens/StatsScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
-import { LabGalleryScreen } from './screens/LabGalleryScreen';
+
+const LabGalleryScreen = lazy(() =>
+  import('./screens/LabGalleryScreen').then((m) => ({ default: m.LabGalleryScreen }))
+);
 
 function isPlayerHash(): boolean {
   if (typeof window === 'undefined') return false;
@@ -192,7 +195,25 @@ export function App() {
       >
         {activeTab === 'lab' ? (
           <div key="lab" className="w-full h-full animate-tab-enter">
-            <LabGalleryScreen />
+            <Suspense
+              fallback={
+                <div
+                  className="w-full h-full bg-[#0f0e14] flex flex-col items-center justify-center gap-4 p-8 animate-pulse"
+                  aria-busy="true"
+                  aria-label="Loading Explore WebGL Gallery"
+                >
+                  <div className="h-4 w-36 rounded bg-white/10" />
+                  <div className="flex gap-4 w-full max-w-3xl justify-center">
+                    <div className="w-32 h-44 rounded-xl bg-white/10" />
+                    <div className="w-36 h-52 rounded-xl bg-white/15" />
+                    <div className="w-32 h-44 rounded-xl bg-white/10" />
+                  </div>
+                  <div className="h-3 w-48 rounded bg-white/10" />
+                </div>
+              }
+            >
+              <LabGalleryScreen />
+            </Suspense>
           </div>
         ) : (
         <div key={activeTab} className="max-w-5xl mx-auto animate-tab-enter">

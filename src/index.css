@@ -75,11 +75,13 @@ body {
   overflow-x: hidden;
 }
 
-button,
-input,
-select {
-  font: inherit;
-  color: inherit;
+@layer base {
+  button,
+  input,
+  select {
+    font: inherit;
+    color: inherit;
+  }
 }
 
 button:focus-visible,

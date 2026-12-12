@@ -138,8 +138,8 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
   return (
     <div className="space-y-8">
       {/* Header / Greeting */}
-      <header className="flex items-center justify-between gap-4">
-        <div>
+      <header className="flex flex-wrap items-start sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
           <div className="flex items-center gap-2 min-[901px]:hidden mb-2">
             <HugoLogo size={28} className="rounded-md" />
             <span className="font-display-serif text-2xl tracking-tight leading-none">

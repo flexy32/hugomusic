@@ -28,15 +28,29 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
 
+  // Skip partial/range requests (audio streaming seeks)
+  if (request.headers.has('range')) return;
+
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Skip audio assets so media streaming bypasses SW cache
+  if (url.pathname.includes('/audio/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          if (res.status === 200) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              try {
+                void cache.put(request, clone);
+              } catch {
+                // Ignore cache write failures (e.g. quota exceeded)
+              }
+            });
+          }
           return res;
         })
         .catch(() => caches.match('./index.html'))
@@ -48,9 +62,15 @@ self.addEventListener('fetch', (event) => {
     caches.match(request).then((cached) => {
       if (cached) return cached;
       return fetch(request).then((res) => {
-        if (res.ok) {
+        if (res.status === 200) {
           const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          caches.open(CACHE_NAME).then((cache) => {
+            try {
+              void cache.put(request, clone);
+            } catch {
+              // Ignore cache write failures (e.g. quota exceeded)
+            }
+          });
         }
         return res;
       });
