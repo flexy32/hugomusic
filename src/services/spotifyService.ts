@@ -56,9 +56,18 @@ export function getSpotifyToken(): string | null {
   }
 }
 
+/** Accepts `Authorization: Bearer <token>`, `Bearer <token>`, or a raw token. */
+export function normalizeSpotifyToken(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^authorization:\s*/i, '')
+    .replace(/^bearer\s+/i, '')
+    .trim();
+}
+
 /** Accepts either a raw token or an `Authorization: Bearer <token>` value. */
 export function saveSpotifyToken(raw: string): string | null {
-  const token = raw.trim().replace(/^Bearer\s+/i, '').trim();
+  const token = normalizeSpotifyToken(raw);
   try {
     if (!token) {
       window.localStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -278,7 +287,7 @@ export async function fetchSpotifyCover(
     );
   }
 
-  const token = tokenOverride?.trim() || getSpotifyToken();
+  const token = normalizeSpotifyToken(tokenOverride ?? '') || getSpotifyToken();
   if (!token) {
     throw new SpotifyApiError('Add a Spotify access token first.');
   }

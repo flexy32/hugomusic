@@ -139,7 +139,7 @@ export function SpotifyCoverCard() {
             type="password"
             value={tokenInput}
             onChange={(event) => setTokenInput(event.target.value)}
-            placeholder={hasToken ? 'Paste a new token to replace the saved one' : 'BQC… or Bearer BQC…'}
+            placeholder={hasToken ? 'Paste a new token to replace the saved one' : 'Authorization: Bearer BQC…'}
             autoComplete="off"
             spellCheck={false}
             className="flex-1 min-h-[48px] px-4 rounded-[16px] bg-[var(--surface-raised)]/60 border border-[var(--border)] text-sm outline-none focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
