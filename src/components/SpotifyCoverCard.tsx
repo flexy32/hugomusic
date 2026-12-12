@@ -5,24 +5,27 @@ import {
   ExternalLink,
   Image as ImageIcon,
   KeyRound,
+  ListMusic,
   Loader2,
   LogIn,
   LogOut,
   Trash2,
 } from 'lucide-react';
 import {
-  fetchSpotifyCover,
+  fetchSpotifyAlbumTracks,
+  fetchSpotifyCovers,
   getSpotifyEmbedUrl,
   getSpotifyToken,
-  loadSavedSpotifyCover,
+  loadSavedSpotifyCovers,
   parseSpotifyResource,
-  saveSpotifyCover,
+  saveSpotifyCovers,
   saveSpotifyToken,
-  clearSavedSpotifyCover,
+  clearSavedSpotifyCovers,
   clearSpotifyToken,
   SpotifyApiError,
   type SpotifyCover,
   type SpotifyResourceType,
+  type SpotifyTrack,
 } from '../services/spotifyService';
 import { getSpotifyRedirectUri } from '../config/spotify';
 import {
@@ -54,17 +57,32 @@ function SpotifyLogo({ className }: { className?: string }) {
   );
 }
 
+function coverKey(cover: Pick<SpotifyCover, 'type' | 'id'>): string {
+  return `${cover.type}:${cover.id}`;
+}
+
+function formatTrackTime(ms?: number): string {
+  if (!ms || ms <= 0) return '–';
+  const totalSeconds = Math.round(ms / 1000);
+  return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, '0')}`;
+}
+
 export function SpotifyCoverCard() {
   const [tokenInput, setTokenInput] = useState('');
   const [hasToken, setHasToken] = useState(() => Boolean(getSpotifyToken()));
   const [connected, setConnected] = useState(() => hasSpotifyAuthSession());
   const [connecting, setConnecting] = useState(false);
   const [resourceInput, setResourceInput] = useState('');
-  const [resourceType, setResourceType] = useState<SpotifyResourceType>('playlist');
-  const [cover, setCover] = useState<SpotifyCover | null>(() => loadSavedSpotifyCover());
+  const [resourceType, setResourceType] = useState<SpotifyResourceType>('album');
+  const [covers, setCovers] = useState<SpotifyCover[]>(() => loadSavedSpotifyCovers());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const [tracksByAlbum, setTracksByAlbum] = useState<Record<string, SpotifyTrack[]>>({});
+  const [tracksLoading, setTracksLoading] = useState<string | null>(null);
+  const [tracksError, setTracksError] = useState<Record<string, string>>({});
+  const [openTracks, setOpenTracks] = useState<string | null>(null);
 
   useEffect(() => {
     const sync = () => {
@@ -120,45 +138,100 @@ export function SpotifyCoverCard() {
     setNotice('Token removed from this browser.');
   };
 
-  const handleLoadCover = async (event: FormEvent<HTMLFormElement>) => {
+  const handleLoadCovers = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (loading) return;
 
     setError(null);
     setNotice(null);
+    setTracksError({});
+    setOpenTracks(null);
     setLoading(true);
     try {
       const parsed = parseSpotifyResource(resourceInput, resourceType);
+      const fallback = parsed?.type ?? resourceType;
       if (parsed) setResourceType(parsed.type);
 
-      const next = await fetchSpotifyCover(
-        resourceInput,
-        parsed?.type ?? resourceType,
-        tokenInput || undefined
-      );
-      setCover(next);
-      saveSpotifyCover(next);
+      const batch = await fetchSpotifyCovers(resourceInput, fallback, tokenInput || undefined);
+      setCovers(batch.covers);
+      saveSpotifyCovers(batch.covers);
+      setTracksByAlbum({});
+
+      const label = batch.covers.length === 1 ? 'cover' : 'covers';
       setNotice(
-        next.type === 'album'
-          ? 'Album cover loaded.'
-          : 'Playlist cover loaded. Playlists without a custom cover return no image.'
+        batch.skipped.length
+          ? `Loaded ${batch.covers.length} ${label}. Skipped: ${batch.skipped.join(' · ')}`
+          : `Loaded ${batch.covers.length} ${label}. Album covers include track lists.`
       );
     } catch (err) {
       setError(
         err instanceof SpotifyApiError
           ? err.message
-          : 'Something went wrong while loading that cover.'
+          : 'Something went wrong while loading those covers.'
       );
     } finally {
       setLoading(false);
     }
   };
 
-  const handleRemoveCover = () => {
-    setCover(null);
-    clearSavedSpotifyCover();
+  const handleToggleTracks = async (cover: SpotifyCover) => {
+    if (cover.type !== 'album') return;
+
+    const key = coverKey(cover);
+    if (openTracks === key) {
+      setOpenTracks(null);
+      return;
+    }
+
+    setOpenTracks(key);
+    setTracksError((current) => {
+      if (!(key in current)) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+
+    if (tracksByAlbum[key]) return;
+
+    setTracksLoading(key);
+    try {
+      const tracks = await fetchSpotifyAlbumTracks(cover.id, tokenInput || undefined);
+      setTracksByAlbum((current) => ({ ...current, [key]: tracks }));
+    } catch (err) {
+      setTracksError((current) => ({
+        ...current,
+        [key]:
+          err instanceof SpotifyApiError ? err.message : 'Could not load the track list.',
+      }));
+    } finally {
+      setTracksLoading((current) => (current === key ? null : current));
+    }
+  };
+
+  const handleRemoveCover = (cover: SpotifyCover) => {
+    const key = coverKey(cover);
+    setCovers((current) => {
+      const next = current.filter((entry) => coverKey(entry) !== key);
+      saveSpotifyCovers(next);
+      return next;
+    });
+    setTracksByAlbum((current) => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+    if (openTracks === key) setOpenTracks(null);
     setError(null);
     setNotice('Saved cover removed.');
+  };
+
+  const handleClearCovers = () => {
+    setCovers([]);
+    clearSavedSpotifyCovers();
+    setTracksByAlbum({});
+    setOpenTracks(null);
+    setError(null);
+    setNotice('All saved covers removed.');
   };
 
   return (
@@ -174,7 +247,7 @@ export function SpotifyCoverCard() {
               Spotify Cover Art
             </h2>
             <p className="text-xs text-[var(--muted)]">
-              Preview a playlist or album cover. Metadata only — Spotify audio never plays here.
+              Preview covers and album track lists. Metadata only — Spotify audio never plays here.
             </p>
           </div>
         </div>
@@ -239,60 +312,62 @@ export function SpotifyCoverCard() {
           <KeyRound className="w-4 h-4" aria-hidden="true" />
           Or paste an access token manually
         </summary>
-      <form onSubmit={handleSaveToken} className="space-y-2 pt-3">
-        <label htmlFor="spotify-token" className="text-sm font-bold flex items-center gap-1.5">
-          <KeyRound className="w-4 h-4 text-[var(--muted)]" aria-hidden="true" />
-          Access token
-        </label>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <input
-            id="spotify-token"
-            type="password"
-            value={tokenInput}
-            onChange={(event) => setTokenInput(event.target.value)}
-            placeholder={hasToken ? 'Paste a new token to replace the saved one' : 'Authorization: Bearer BQC…'}
-            autoComplete="off"
-            spellCheck={false}
-            className="flex-1 min-h-[48px] px-4 rounded-[16px] bg-[var(--surface-raised)]/60 border border-[var(--border)] text-sm outline-none focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
-          />
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              className="min-h-[48px] px-5 rounded-full bg-[var(--accent)] text-[var(--on-accent)] text-sm font-extrabold hover:brightness-105 active:scale-95 transition-all cursor-pointer"
-            >
-              Save token
-            </button>
-            {hasToken && (
+        <form onSubmit={handleSaveToken} className="space-y-2 pt-3">
+          <label htmlFor="spotify-token" className="text-sm font-bold flex items-center gap-1.5">
+            <KeyRound className="w-4 h-4 text-[var(--muted)]" aria-hidden="true" />
+            Access token
+          </label>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              id="spotify-token"
+              type="password"
+              value={tokenInput}
+              onChange={(event) => setTokenInput(event.target.value)}
+              placeholder={
+                hasToken ? 'Paste a new token to replace the saved one' : 'Authorization: Bearer BQC…'
+              }
+              autoComplete="off"
+              spellCheck={false}
+              className="flex-1 min-h-[48px] px-4 rounded-[16px] bg-[var(--surface-raised)]/60 border border-[var(--border)] text-sm outline-none focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+            />
+            <div className="flex gap-2">
               <button
-                type="button"
-                onClick={handleClearToken}
-                className="min-h-[48px] min-w-[48px] px-4 rounded-full bg-[var(--surface-raised)] border border-[var(--border)] text-sm font-bold text-[var(--muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
-                aria-label="Clear saved Spotify token"
+                type="submit"
+                className="min-h-[48px] px-5 rounded-full bg-[var(--accent)] text-[var(--on-accent)] text-sm font-extrabold hover:brightness-105 active:scale-95 transition-all cursor-pointer"
               >
-                Clear
+                Save token
               </button>
-            )}
+              {hasToken && (
+                <button
+                  type="button"
+                  onClick={handleClearToken}
+                  className="min-h-[48px] min-w-[48px] px-4 rounded-full bg-[var(--surface-raised)] border border-[var(--border)] text-sm font-bold text-[var(--muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                  aria-label="Clear saved Spotify token"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-        <p className="text-[11px] leading-relaxed text-[var(--muted)]">
-          Quick-test only: the token is stored in this browser&apos;s localStorage and sent
-          directly to api.spotify.com. Spotify tokens expire after about an hour. Private
-          playlists need the <code className="text-[var(--text)]">playlist-read-private</code>{' '}
-          scope.
-        </p>
-      </form>
+          <p className="text-[11px] leading-relaxed text-[var(--muted)]">
+            Quick-test only: the token is stored in this browser&apos;s localStorage and sent
+            directly to api.spotify.com. Spotify tokens expire after about an hour. Private
+            playlists need the <code className="text-[var(--text)]">playlist-read-private</code>{' '}
+            scope.
+          </p>
+        </form>
       </details>
 
       {/* Resource + preview */}
-      <form onSubmit={handleLoadCover} className="space-y-2 pt-3 border-t border-[var(--border)]">
+      <form onSubmit={handleLoadCovers} className="space-y-2 pt-3 border-t border-[var(--border)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label htmlFor="spotify-resource" className="text-sm font-bold">
-            Playlist or album
+            Playlist or album links
           </label>
           <div
             className="inline-flex p-1 rounded-full bg-[var(--surface-raised)]/60 border border-[var(--border)]"
             role="group"
-            aria-label="Spotify resource type"
+            aria-label="Default type for bare Spotify IDs"
           >
             {TYPE_OPTIONS.map((option) => {
               const active = resourceType === option.id;
@@ -321,7 +396,7 @@ export function SpotifyCoverCard() {
             type="text"
             value={resourceInput}
             onChange={(event) => handleResourceChange(event.target.value)}
-            placeholder="https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
+            placeholder="https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy"
             autoComplete="off"
             spellCheck={false}
             className="flex-1 min-h-[48px] px-4 rounded-[16px] bg-[var(--surface-raised)]/60 border border-[var(--border)] text-sm outline-none focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
@@ -336,9 +411,13 @@ export function SpotifyCoverCard() {
             ) : (
               <ImageIcon className="w-4 h-4" aria-hidden="true" />
             )}
-            {loading ? 'Loading…' : 'Load cover'}
+            {loading ? 'Loading…' : 'Load covers'}
           </button>
         </div>
+        <p className="text-[11px] leading-relaxed text-[var(--muted)]">
+          Paste up to 20 links or IDs, separated by commas or new lines. Albums load together in a
+          single <code className="text-[var(--text)]">/albums?ids=</code> request.
+        </p>
 
         {error && (
           <p
@@ -358,58 +437,178 @@ export function SpotifyCoverCard() {
         )}
       </form>
 
-      {cover && (
-        <div className="flex flex-col sm:flex-row gap-4 pt-3 border-t border-[var(--border)]">
-          <img
-            src={cover.url}
-            alt={`Spotify ${cover.type} cover${cover.title ? ` for ${cover.title}` : ''}`}
-            width={240}
-            height={240}
-            loading="lazy"
-            className="w-full sm:w-40 aspect-square object-cover rounded-[18px] border border-[var(--border)] bg-[var(--surface-raised)]"
-          />
-          <div className="min-w-0 flex-1 flex flex-col gap-2">
-            <div className="min-w-0">
-              <div className="text-[11px] uppercase tracking-[0.18em] text-[var(--muted)] font-bold">
-                {cover.type}
-              </div>
-              <div className="text-sm font-bold truncate">
-                {cover.title ?? `${cover.type} ${cover.id}`}
-              </div>
-              <div className="text-[11px] text-[var(--muted)] truncate">
-                {cover.id}
-                {cover.width && cover.height ? ` · ${cover.width}×${cover.height}` : ''}
-              </div>
-              <a
-                href="https://open.spotify.com"
-                target="_blank"
-                rel="noreferrer"
-                className="mt-1.5 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--muted)] hover:text-[var(--text)] transition-colors"
-              >
-                <SpotifyLogo className="w-3.5 h-3.5" />
-                Cover art from Spotify
-              </a>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 mt-auto">
-              <a
-                href={getSpotifyEmbedUrl(cover)}
-                target="_blank"
-                rel="noreferrer"
-                className="min-h-[44px] px-4 rounded-full bg-[var(--surface-raised)] border border-[var(--border)] text-xs font-bold inline-flex items-center gap-1.5 hover:text-[var(--accent)] transition-colors"
-              >
-                Open on Spotify
-                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-              </a>
-              <button
-                type="button"
-                onClick={handleRemoveCover}
-                className="min-h-[44px] px-4 rounded-full bg-[var(--surface-raised)] border border-[var(--border)] text-xs font-bold inline-flex items-center gap-1.5 text-[var(--muted)] hover:text-red-500 transition-colors cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                Remove
-              </button>
-            </div>
+      {covers.length > 0 && (
+        <div className="space-y-3 pt-3 border-t border-[var(--border)]">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold">
+              Loaded covers
+              <span className="ml-2 text-[11px] font-bold text-[var(--muted)]">
+                {covers.length}
+              </span>
+            </h3>
+            <button
+              type="button"
+              onClick={handleClearCovers}
+              className="min-h-[44px] px-3 rounded-full bg-[var(--surface-raised)] border border-[var(--border)] text-[11px] font-bold text-[var(--muted)] hover:text-red-500 transition-colors cursor-pointer"
+            >
+              Clear all
+            </button>
           </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {covers.map((cover) => {
+              const key = coverKey(cover);
+              const isOpen = openTracks === key;
+              const tracks = tracksByAlbum[key];
+              const trackError = tracksError[key];
+              const panelId = `spotify-tracks-${cover.type}-${cover.id}`;
+
+              return (
+                <article
+                  key={key}
+                  className="rounded-[18px] border border-[var(--border)] bg-[var(--surface-raised)]/40 p-3 space-y-2.5"
+                >
+                  <img
+                    src={cover.url}
+                    alt={`Spotify ${cover.type} cover${cover.title ? ` for ${cover.title}` : ''}`}
+                    width={240}
+                    height={240}
+                    loading="lazy"
+                    className="w-full aspect-square object-cover rounded-[14px] border border-[var(--border)] bg-[var(--surface-raised)]"
+                  />
+
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] uppercase tracking-[0.16em] text-[var(--muted)] font-bold">
+                        {cover.type}
+                      </span>
+                      {cover.year && (
+                        <span className="text-[10px] font-bold text-[var(--muted)]">
+                          · {cover.year}
+                        </span>
+                      )}
+                      {cover.totalTracks ? (
+                        <span className="text-[10px] font-bold text-[var(--muted)]">
+                          · {cover.totalTracks} tracks
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="text-sm font-bold truncate">
+                      {cover.title ?? `${cover.type} ${cover.id}`}
+                    </div>
+                    {cover.subtitle && (
+                      <div className="text-[11px] text-[var(--muted)] truncate">
+                        {cover.subtitle}
+                      </div>
+                    )}
+                    <div className="text-[10px] text-[var(--muted)] truncate">
+                      {cover.id}
+                      {cover.width && cover.height ? ` · ${cover.width}×${cover.height}` : ''}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {cover.type === 'album' && (
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleTracks(cover)}
+                        aria-expanded={isOpen}
+                        aria-controls={panelId}
+                        className="min-h-[44px] px-3 rounded-full bg-[var(--surface-raised)] border border-[var(--border)] text-[11px] font-bold inline-flex items-center gap-1.5 hover:text-[var(--accent)] transition-colors cursor-pointer"
+                      >
+                        {tracksLoading === key ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <ListMusic className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        {isOpen ? 'Hide tracks' : 'Tracks'}
+                      </button>
+                    )}
+                    <a
+                      href={getSpotifyEmbedUrl(cover)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="min-h-[44px] px-3 rounded-full bg-[var(--surface-raised)] border border-[var(--border)] text-[11px] font-bold inline-flex items-center gap-1.5 hover:text-[var(--accent)] transition-colors"
+                    >
+                      Open
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCover(cover)}
+                      className="min-h-[44px] min-w-[44px] px-3 rounded-full bg-[var(--surface-raised)] border border-[var(--border)] text-[11px] font-bold inline-flex items-center justify-center text-[var(--muted)] hover:text-red-500 transition-colors cursor-pointer"
+                      aria-label={`Remove cover${cover.title ? ` for ${cover.title}` : ''}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  {isOpen && cover.type === 'album' && (
+                    <div id={panelId} className="pt-1">
+                      {tracksLoading === key && (
+                        <p className="text-[11px] text-[var(--muted)]">Loading track list…</p>
+                      )}
+                      {trackError && (
+                        <p
+                          role="alert"
+                          className="text-[11px] leading-relaxed text-red-600 dark:text-red-300 bg-red-500/10 border border-red-500/25 rounded-[12px] px-3 py-2"
+                        >
+                          {trackError}
+                        </p>
+                      )}
+                      {tracks &&
+                        (tracks.length > 0 ? (
+                          <ol className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                            {tracks.map((track) => (
+                              <li key={track.id} className="flex items-baseline gap-2 text-xs">
+                                <span className="w-5 shrink-0 text-right tabular-nums text-[var(--muted)]">
+                                  {track.trackNumber ?? '–'}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate font-semibold">
+                                    {track.title}
+                                    {track.explicit && (
+                                      <span
+                                        className="ml-1.5 inline-flex items-center justify-center w-4 h-4 rounded-[4px] bg-[var(--muted)]/20 text-[9px] font-extrabold text-[var(--muted)] align-middle"
+                                        title="Explicit"
+                                      >
+                                        E
+                                      </span>
+                                    )}
+                                  </span>
+                                  {track.artists && (
+                                    <span className="block truncate text-[11px] text-[var(--muted)]">
+                                      {track.artists}
+                                    </span>
+                                  )}
+                                </span>
+                                <span className="shrink-0 tabular-nums text-[11px] text-[var(--muted)]">
+                                  {formatTrackTime(track.durationMs)}
+                                </span>
+                              </li>
+                            ))}
+                          </ol>
+                        ) : (
+                          <p className="text-[11px] text-[var(--muted)]">
+                            Spotify returned no tracks for this album.
+                          </p>
+                        ))}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+
+          <a
+            href="https://open.spotify.com"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--muted)] hover:text-[var(--text)] transition-colors"
+          >
+            <SpotifyLogo className="w-3.5 h-3.5" />
+            Cover art and metadata from Spotify
+          </a>
         </div>
       )}
     </section>

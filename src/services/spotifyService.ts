@@ -6,9 +6,13 @@
  * into Settings. The token lives only in this browser's `localStorage` and is
  * never sent anywhere except `api.spotify.com`.
  *
- * Supported endpoints:
+ * Supported endpoints (Personal tier spec):
+ *   GET /v1/albums?ids=…                 (up to 20 album IDs, one request)
+ *   GET /v1/albums/{id}
+ *   GET /v1/albums/{id}/tracks?limit=50
  *   GET /v1/playlists/{playlist_id}/images
- *   GET /v1/albums/{album_id}
+ *
+ * Only covers and read-only metadata are used. Spotify audio is never played.
  */
 
 import {
@@ -35,8 +39,31 @@ export interface SpotifyCover {
   width?: number;
   height?: number;
   title?: string;
+  /** Artist names for albums, or a short owner hint for playlists. */
+  subtitle?: string;
+  year?: string;
+  totalTracks?: number;
   fetchedAt: number;
 }
+
+export interface SpotifyTrack {
+  id: string;
+  title: string;
+  artists: string;
+  durationMs?: number;
+  trackNumber?: number;
+  explicit: boolean;
+  spotifyUrl?: string;
+}
+
+export interface SpotifyCoverBatch {
+  covers: SpotifyCover[];
+  /** Human-readable notes for links Spotify could not resolve. */
+  skipped: string[];
+}
+
+/** Spot's "Get Several Albums" endpoint accepts at most 20 IDs per request. */
+export const MAX_SPOTIFY_RESOURCES = 20;
 
 export class SpotifyApiError extends Error {
   readonly status?: number;
@@ -109,26 +136,37 @@ function isSpotifyCover(value: unknown): value is SpotifyCover {
   );
 }
 
-export function loadSavedSpotifyCover(): SpotifyCover | null {
+export function loadSavedSpotifyCovers(): SpotifyCover[] {
   try {
     const raw = window.localStorage.getItem(COVER_STORAGE_KEY);
-    if (!raw) return null;
+    if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
-    return isSpotifyCover(parsed) ? parsed : null;
+    if (Array.isArray(parsed)) {
+      return parsed.filter(isSpotifyCover).slice(0, MAX_SPOTIFY_RESOURCES);
+    }
+    // Migrate the original single-cover format.
+    return isSpotifyCover(parsed) ? [parsed] : [];
   } catch {
-    return null;
+    return [];
   }
 }
 
-export function saveSpotifyCover(cover: SpotifyCover): void {
+export function saveSpotifyCovers(covers: SpotifyCover[]): void {
   try {
-    window.localStorage.setItem(COVER_STORAGE_KEY, JSON.stringify(cover));
+    if (!covers.length) {
+      window.localStorage.removeItem(COVER_STORAGE_KEY);
+      return;
+    }
+    window.localStorage.setItem(
+      COVER_STORAGE_KEY,
+      JSON.stringify(covers.slice(0, MAX_SPOTIFY_RESOURCES))
+    );
   } catch {
     // Non-fatal: the preview still works for this session.
   }
 }
 
-export function clearSavedSpotifyCover(): void {
+export function clearSavedSpotifyCovers(): void {
   try {
     window.localStorage.removeItem(COVER_STORAGE_KEY);
   } catch {
@@ -191,6 +229,27 @@ export function parseSpotifyResource(
   return null;
 }
 
+/**
+ * Parses a comma- or newline-separated list of links, spotify: URIs, and bare
+ * IDs. Invalid entries are ignored so one bad link cannot block the rest.
+ */
+export function parseSpotifyResources(
+  input: string,
+  fallbackType: SpotifyResourceType = 'album'
+): SpotifyResourceRef[] {
+  const tokens = input.split(/[\s,]+/).filter(Boolean);
+  const refs: SpotifyResourceRef[] = [];
+
+  for (const token of tokens) {
+    const ref = parseSpotifyResource(token, fallbackType);
+    if (!ref) continue;
+    if (refs.some((entry) => entry.type === ref.type && entry.id === ref.id)) continue;
+    refs.push(ref);
+  }
+
+  return refs;
+}
+
 /* -------------------------------------------------------------------------- */
 /* API calls                                                                  */
 /* -------------------------------------------------------------------------- */
@@ -251,6 +310,71 @@ async function readSpotifyError(response: Response): Promise<SpotifyErrorPayload
 }
 
 type SpotifyTokenRenewer = () => Promise<string | null>;
+
+interface SpotifyRequestContext {
+  token: string;
+  renew?: SpotifyTokenRenewer;
+}
+
+function coverKey(ref: Pick<SpotifyResourceRef, 'type' | 'id'>): string {
+  return `${ref.type}:${ref.id}`;
+}
+
+/** Resolves a pasted token first, then the PKCE session. */
+async function resolveSpotifyContext(tokenOverride?: string): Promise<SpotifyRequestContext> {
+  const pastedToken = normalizeSpotifyToken(tokenOverride ?? '') || getSpotifyToken();
+  const token = pastedToken ?? (await getValidSpotifyAccessToken());
+  if (!token) {
+    throw new SpotifyApiError('Connect Spotify in Settings, or paste an access token.');
+  }
+  return { token, renew: pastedToken ? undefined : renewSpotifyAccessToken };
+}
+
+function toAlbumCover(
+  ref: SpotifyResourceRef,
+  album: Record<string, unknown>
+): SpotifyCover | null {
+  const image = pickLargestImage(album.images);
+  if (!image) return null;
+  const artists = Array.isArray(album.artists)
+    ? album.artists
+        .map((artist) => asRecord(artist)?.name)
+        .filter((name): name is string => typeof name === 'string')
+    : [];
+  const releaseDate = typeof album.release_date === 'string' ? album.release_date : undefined;
+  return {
+    id: ref.id,
+    type: 'album',
+    url: image.url,
+    width: image.width,
+    height: image.height,
+    title: typeof album.name === 'string' ? album.name : undefined,
+    subtitle: artists.length ? artists.join(', ') : undefined,
+    year: releaseDate ? releaseDate.slice(0, 4) : undefined,
+    totalTracks: typeof album.total_tracks === 'number' ? album.total_tracks : undefined,
+    fetchedAt: Date.now(),
+  };
+}
+
+function toTrack(value: unknown): SpotifyTrack | null {
+  const record = asRecord(value);
+  if (!record || typeof record.id !== 'string') return null;
+  const artists = Array.isArray(record.artists)
+    ? record.artists
+        .map((artist) => asRecord(artist)?.name)
+        .filter((name): name is string => typeof name === 'string')
+    : [];
+  const external = asRecord(record.external_urls);
+  return {
+    id: record.id,
+    title: typeof record.name === 'string' ? record.name : 'Untitled track',
+    artists: artists.join(', '),
+    durationMs: typeof record.duration_ms === 'number' ? record.duration_ms : undefined,
+    trackNumber: typeof record.track_number === 'number' ? record.track_number : undefined,
+    explicit: record.explicit === true,
+    spotifyUrl: typeof external?.spotify === 'string' ? external.spotify : undefined,
+  };
+}
 
 async function requestSpotify(path: string, token: string): Promise<Response> {
   try {
@@ -342,64 +466,157 @@ async function spotifyGet(
   );
 }
 
-/**
- * Fetches the largest available cover image for a playlist or album.
- * Throws {@link SpotifyApiError} with a listener-friendly message on failure.
- */
-export async function fetchSpotifyCover(
-  input: string,
-  fallbackType: SpotifyResourceType = 'playlist',
-  tokenOverride?: string
+async function fetchAlbumCover(
+  ref: SpotifyResourceRef,
+  context: SpotifyRequestContext
 ): Promise<SpotifyCover> {
-  const ref = parseSpotifyResource(input, fallbackType);
-  if (!ref) {
-    throw new SpotifyApiError(
-      'Paste a valid Spotify playlist/album link, a spotify: URI, or a 22-character ID.'
-    );
-  }
-
-  const pastedToken = normalizeSpotifyToken(tokenOverride ?? '') || getSpotifyToken();
-  const token = pastedToken ?? (await getValidSpotifyAccessToken());
-  if (!token) {
-    throw new SpotifyApiError('Connect Spotify in Settings, or paste an access token.');
-  }
-  const renew = pastedToken ? undefined : renewSpotifyAccessToken;
-
-  if (ref.type === 'playlist') {
-    // GET /v1/playlists/{playlist_id}/images returns a bare array of images.
-    const payload = await spotifyGet(`/playlists/${ref.id}/images`, token, renew);
-    const image = pickLargestImage(payload);
-    if (!image) {
-      throw new SpotifyApiError(
-        'That playlist has no cover image yet. Spotify playlists without a custom cover return an empty list.'
-      );
-    }
-    return {
-      id: ref.id,
-      type: ref.type,
-      url: image.url,
-      width: image.width,
-      height: image.height,
-      fetchedAt: Date.now(),
-    };
-  }
-
   // GET /v1/albums/{id} returns the album object, including `images` and `name`.
-  const payload = await spotifyGet(`/albums/${ref.id}`, token, renew);
+  const payload = await spotifyGet(`/albums/${ref.id}`, context.token, context.renew);
   const album = asRecord(payload);
-  const image = pickLargestImage(album?.images);
-  if (!image) {
+  const cover = album ? toAlbumCover(ref, album) : null;
+  if (!cover) {
     throw new SpotifyApiError('That album has no cover image available.');
+  }
+  return cover;
+}
+
+async function fetchPlaylistCover(
+  ref: SpotifyResourceRef,
+  context: SpotifyRequestContext
+): Promise<SpotifyCover> {
+  // GET /v1/playlists/{playlist_id}/images returns a bare array of images.
+  const payload = await spotifyGet(`/playlists/${ref.id}/images`, context.token, context.renew);
+  const image = pickLargestImage(payload);
+  if (!image) {
+    throw new SpotifyApiError(
+      `Playlist ${ref.id} has no cover image yet. Spotify playlists without a custom cover return an empty list.`
+    );
   }
   return {
     id: ref.id,
-    type: ref.type,
+    type: 'playlist',
     url: image.url,
     width: image.width,
     height: image.height,
-    title: typeof album?.name === 'string' ? album.name : undefined,
     fetchedAt: Date.now(),
   };
+}
+
+/**
+ * Loads covers for one or more playlist/album links.
+ *
+ * Albums are grouped into a single `GET /v1/albums?ids=` request (Spotify caps
+ * it at 20 IDs); playlists use their individual images endpoint. Unresolvable
+ * links are reported in `skipped` instead of aborting the whole batch.
+ */
+export async function fetchSpotifyCovers(
+  input: string,
+  fallbackType: SpotifyResourceType = 'album',
+  tokenOverride?: string
+): Promise<SpotifyCoverBatch> {
+  const refs = parseSpotifyResources(input, fallbackType);
+  if (!refs.length) {
+    throw new SpotifyApiError(
+      'Paste at least one valid Spotify playlist/album link, spotify: URI, or 22-character ID.'
+    );
+  }
+  if (refs.length > MAX_SPOTIFY_RESOURCES) {
+    throw new SpotifyApiError(
+      `Spotify accepts up to ${MAX_SPOTIFY_RESOURCES} album IDs per request. Remove some links and try again.`
+    );
+  }
+
+  const context = await resolveSpotifyContext(tokenOverride);
+  const found = new Map<string, SpotifyCover>();
+  const skipped: string[] = [];
+  let firstError: SpotifyApiError | null = null;
+
+  const recordFailure = (error: unknown): SpotifyApiError => {
+    const apiError =
+      error instanceof SpotifyApiError
+        ? error
+        : new SpotifyApiError('Could not load that Spotify link.');
+    firstError ??= apiError;
+    return apiError;
+  };
+
+  const albumRefs = refs.filter((ref) => ref.type === 'album');
+  const playlistRefs = refs.filter((ref) => ref.type === 'playlist');
+
+  if (albumRefs.length === 1) {
+    const ref = albumRefs[0];
+    try {
+      found.set(coverKey(ref), await fetchAlbumCover(ref, context));
+    } catch (error) {
+      const apiError = recordFailure(error);
+      skipped.push(`album ${ref.id}: ${apiError.message}`);
+    }
+  } else if (albumRefs.length > 1) {
+    try {
+      const ids = albumRefs.map((ref) => ref.id).join(',');
+      const payload = await spotifyGet(`/albums?ids=${ids}`, context.token, context.renew);
+      const root = asRecord(payload);
+      const items = Array.isArray(root?.albums) ? root.albums : [];
+
+      // Response items keep request order; unavailable albums are `null`.
+      albumRefs.forEach((ref, index) => {
+        const album = asRecord(items[index]);
+        const cover = album ? toAlbumCover(ref, album) : null;
+        if (cover) {
+          found.set(coverKey(ref), cover);
+        } else {
+          skipped.push(`album ${ref.id}: unavailable`);
+        }
+      });
+    } catch (error) {
+      const apiError = recordFailure(error);
+      albumRefs.forEach((ref) => skipped.push(`album ${ref.id}: ${apiError.message}`));
+    }
+  }
+
+  for (const ref of playlistRefs) {
+    try {
+      found.set(coverKey(ref), await fetchPlaylistCover(ref, context));
+    } catch (error) {
+      const apiError = recordFailure(error);
+      skipped.push(`playlist ${ref.id}: ${apiError.message}`);
+    }
+  }
+
+  const covers = refs
+    .map((ref) => found.get(coverKey(ref)))
+    .filter((cover): cover is SpotifyCover => Boolean(cover));
+
+  if (!covers.length) {
+    if (firstError) throw firstError;
+    throw new SpotifyApiError('Spotify returned no covers for those links.');
+  }
+
+  return { covers, skipped };
+}
+
+/**
+ * Loads the track list for one album via `GET /v1/albums/{id}/tracks`.
+ * Metadata only — no playback URLs are requested.
+ */
+export async function fetchSpotifyAlbumTracks(
+  albumId: string,
+  tokenOverride?: string
+): Promise<SpotifyTrack[]> {
+  if (!SPOTIFY_ID_PATTERN.test(albumId)) {
+    throw new SpotifyApiError('That is not a valid 22-character Spotify album ID.');
+  }
+
+  const context = await resolveSpotifyContext(tokenOverride);
+  const payload = await spotifyGet(
+    `/albums/${albumId}/tracks?limit=50`,
+    context.token,
+    context.renew
+  );
+  const root = asRecord(payload);
+  const items = Array.isArray(root?.items) ? root.items : [];
+
+  return items.map(toTrack).filter((track): track is SpotifyTrack => track !== null);
 }
 
 export function getSpotifyEmbedUrl(cover: Pick<SpotifyCover, 'type' | 'id'>): string {
