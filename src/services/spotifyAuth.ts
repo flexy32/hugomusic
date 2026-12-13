@@ -202,7 +202,7 @@ export function captureSpotifyRedirect(): SpotifyRedirectParams | null {
   if (!code && !error) return null;
 
   const returnHash = safeGet(window.sessionStorage, RETURN_HASH_KEY) ?? '#/player';
-  // Let the app reopen Settings so the result (or the reason it failed) is visible.
+  // Let the app reopen the Feed so the result (or the reason it failed) is visible.
   safeSet(window.sessionStorage, RETURN_VIEW_KEY, '1');
   url.search = '';
   window.history.replaceState({}, '', `${url.pathname}${returnHash}`);
@@ -335,7 +335,7 @@ export async function completeSpotifyLogin(params: SpotifyRedirectParams): Promi
   }
 }
 
-/** Returns and clears the last redirect error, for display in Settings. */
+/** Returns and clears the last redirect error, for display in the Feed. */
 export function takeSpotifyAuthError(): string | null {
   const message = safeGet(window.localStorage, ERROR_KEY);
   if (message) safeRemove(window.localStorage, ERROR_KEY);

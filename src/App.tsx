@@ -90,11 +90,11 @@ export function App() {
     return () => window.removeEventListener('hashchange', syncFromHash);
   }, [setActiveTab]);
 
-  // After Spotify redirects back, open Settings so the connection result or
-  // the failure reason is visible instead of silently landing on Feed.
+  // After Spotify redirects back, open the Feed so the connection result or
+  // the failure reason is visible next to the Add Playlist card.
   useEffect(() => {
     if (consumeSpotifyReturnView()) {
-      setActiveTab('settings');
+      setActiveTab('feed');
     }
   }, [setActiveTab]);
 

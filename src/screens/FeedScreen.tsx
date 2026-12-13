@@ -6,6 +6,7 @@ import type { HomeShelves, MoodId, Track } from '../types/music';
 import { formatTime, getGreeting } from '../utils/format';
 import { resolveTheme } from '../utils/theme';
 import { TrackArtworkCard } from '../components/TrackArtworkCard';
+import { AddPlaylistCard } from '../components/AddPlaylistCard';
 import { HugoLogo } from '../components/HugoLogo';
 
 interface FeedScreenProps {
@@ -455,6 +456,9 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
           })}
         </div>
       </section>
+
+      {/* Add Playlist */}
+      <AddPlaylistCard />
     </div>
   );
 }

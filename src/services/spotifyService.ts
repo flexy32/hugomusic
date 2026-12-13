@@ -59,6 +59,16 @@ export interface SpotifyTrack {
   spotifyUrl?: string;
 }
 
+/** Lightweight display metadata that does not require a cover image. */
+export interface SpotifyResourceMeta {
+  id: string;
+  type: SpotifyResourceType;
+  title?: string;
+  /** Artist names for albums, or a short owner hint for playlists. */
+  subtitle?: string;
+  totalTracks?: number;
+}
+
 export interface SpotifyCoverBatch {
   covers: SpotifyCover[];
   /** Human-readable notes for links Spotify could not resolve. */
@@ -73,6 +83,9 @@ const ALBUM_TRACKS_PAGE_SIZE = 50;
 
 /** Safety stop so a misbehaving response cannot page forever. */
 const ALBUM_TRACKS_MAX = 500;
+
+/** Page size for `GET /v1/playlists/{id}/tracks`. Spotify caps this at 100. */
+const PLAYLIST_TRACKS_PAGE_SIZE = 100;
 
 export class SpotifyApiError extends Error {
   readonly status?: number;
@@ -821,9 +834,110 @@ export async function fetchSpotifyAlbumTracks(
 }
 
 /**
- * Re-fetches a single saved cover, e.g. to clear a non-fatal `warning` after
- * reconnecting Spotify. Throws if the retry still cannot resolve the cover.
+ * Loads the track list for one playlist via `GET /v1/playlists/{id}/tracks`,
+ * following `offset` pages until the playlist is exhausted. Each item wraps the
+ * track under a `track` property, so removed/unavailable entries are skipped.
+ * Metadata only — no playback URLs are requested.
  */
+export async function fetchSpotifyPlaylistTracks(
+  playlistId: string,
+  tokenOverride?: string
+): Promise<SpotifyTrack[]> {
+  if (!SPOTIFY_ID_PATTERN.test(playlistId)) {
+    throw new SpotifyApiError('That is not a valid 22-character Spotify playlist ID.');
+  }
+
+  const context = await resolveSpotifyContext(tokenOverride);
+  const tracks: SpotifyTrack[] = [];
+  let offset = 0;
+  let total: number | null = null;
+
+  while (tracks.length < ALBUM_TRACKS_MAX) {
+    const payload = await spotifyGet(
+      `/playlists/${playlistId}/tracks?limit=${PLAYLIST_TRACKS_PAGE_SIZE}&offset=${offset}`,
+      context.token,
+      context.renew
+    );
+    const root = asRecord(payload);
+    const items = Array.isArray(root?.items) ? root.items : [];
+    if (typeof root?.total === 'number') total = root.total;
+
+    const page = items
+      .map((item) => {
+        const record = asRecord(item);
+        const wrapped = asRecord(record?.track);
+        return toTrack(wrapped ?? record);
+      })
+      .filter((track): track is SpotifyTrack => track !== null);
+    tracks.push(...page);
+
+    offset += items.length;
+    if (items.length < PLAYLIST_TRACKS_PAGE_SIZE) break;
+    if (total !== null && offset >= total) break;
+  }
+
+  return tracks.slice(0, ALBUM_TRACKS_MAX);
+}
+
+/**
+ * Resolves display metadata without fetching cover images. Playlist metadata is
+ * best-effort; album metadata throws if Spotify refuses the request so the
+ * caller can show a useful error.
+ */
+export async function fetchSpotifyResourceMeta(
+  type: SpotifyResourceType,
+  id: string,
+  tokenOverride?: string
+): Promise<SpotifyResourceMeta> {
+  if (!SPOTIFY_ID_PATTERN.test(id)) {
+    throw new SpotifyApiError(`That is not a valid 22-character Spotify ${type} ID.`);
+  }
+
+  const context = await resolveSpotifyContext(tokenOverride);
+
+  if (type === 'playlist') {
+    const meta = await fetchPlaylistMeta(id, context);
+    if (!meta.title && meta.error) {
+      throw new SpotifyApiError(meta.error);
+    }
+    return {
+      id,
+      type,
+      title: meta.title,
+      subtitle: meta.owner ? `By ${meta.owner}` : undefined,
+      totalTracks: meta.totalTracks,
+    };
+  }
+
+  const payload = await spotifyGet(`/albums/${id}`, context.token, context.renew);
+  const album = asRecord(payload);
+  if (!album) {
+    throw new SpotifyApiError('Spotify returned an empty album response.');
+  }
+  const artists = Array.isArray(album.artists)
+    ? album.artists
+        .map((artist) => asRecord(artist)?.name)
+        .filter((name): name is string => typeof name === 'string')
+    : [];
+  return {
+    id,
+    type,
+    title: typeof album.name === 'string' ? album.name : undefined,
+    subtitle: artists.length ? artists.join(', ') : undefined,
+    totalTracks: typeof album.total_tracks === 'number' ? album.total_tracks : undefined,
+  };
+}
+
+/** Loads the track list for an album or playlist in one call. */
+export async function fetchSpotifyResourceTracks(
+  type: SpotifyResourceType,
+  id: string,
+  tokenOverride?: string
+): Promise<SpotifyTrack[]> {
+  return type === 'album'
+    ? fetchSpotifyAlbumTracks(id, tokenOverride)
+    : fetchSpotifyPlaylistTracks(id, tokenOverride);
+}
 export async function refreshSpotifyCover(
   cover: Pick<SpotifyCover, 'type' | 'id'>,
   tokenOverride?: string
