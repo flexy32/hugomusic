@@ -11,6 +11,7 @@ import {
   Loader2,
   LogIn,
   LogOut,
+  RefreshCw,
   Trash2,
 } from 'lucide-react';
 import {
@@ -20,6 +21,7 @@ import {
   getSpotifyToken,
   loadSavedSpotifyCovers,
   parseSpotifyResource,
+  refreshSpotifyCover,
   saveSpotifyCovers,
   saveSpotifyToken,
   clearSavedSpotifyCovers,
@@ -87,6 +89,7 @@ export function SpotifyCoverCard() {
   const [tracksLoading, setTracksLoading] = useState<string | null>(null);
   const [tracksError, setTracksError] = useState<Record<string, string>>({});
   const [openTracks, setOpenTracks] = useState<string | null>(null);
+  const [refreshingCover, setRefreshingCover] = useState<string | null>(null);
 
   useEffect(() => {
     const sync = () => {
@@ -198,16 +201,9 @@ export function SpotifyCoverCard() {
     }
   };
 
-  const handleToggleTracks = async (cover: SpotifyCover) => {
-    if (cover.type !== 'album') return;
-
+  const loadAlbumTracks = async (cover: SpotifyCover) => {
     const key = coverKey(cover);
-    if (openTracks === key) {
-      setOpenTracks(null);
-      return;
-    }
-
-    setOpenTracks(key);
+    setTracksLoading(key);
     setTracksError((current) => {
       if (!(key in current)) return current;
       const next = { ...current };
@@ -215,9 +211,6 @@ export function SpotifyCoverCard() {
       return next;
     });
 
-    if (tracksByAlbum[key]) return;
-
-    setTracksLoading(key);
     try {
       const tracks = await fetchSpotifyAlbumTracks(cover.id, tokenInput || undefined);
       setTracksByAlbum((current) => ({ ...current, [key]: tracks }));
@@ -229,6 +222,60 @@ export function SpotifyCoverCard() {
       }));
     } finally {
       setTracksLoading((current) => (current === key ? null : current));
+    }
+  };
+
+  const handleToggleTracks = (cover: SpotifyCover) => {
+    if (cover.type !== 'album') return;
+
+    const key = coverKey(cover);
+    if (openTracks === key) {
+      setOpenTracks(null);
+      return;
+    }
+
+    setOpenTracks(key);
+    if (tracksByAlbum[key]) return;
+    void loadAlbumTracks(cover);
+  };
+
+  const handleRetryCover = async (cover: SpotifyCover) => {
+    if (refreshingCover) return;
+
+    const key = coverKey(cover);
+    setError(null);
+    setNotice(null);
+    setRefreshingCover(key);
+    try {
+      const refreshed = await refreshSpotifyCover(cover, tokenInput || undefined);
+      setCovers((current) => {
+        const next = current.map((entry) => (coverKey(entry) === key ? refreshed : entry));
+        saveSpotifyCovers(next);
+        return next;
+      });
+      // Album metadata may have changed, so drop everything cached for it.
+      setTracksByAlbum((current) => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
+      setTracksError((current) => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
+      setNotice(
+        refreshed.warning ??
+          `Cover refreshed${refreshed.title ? ` for ${refreshed.title}` : ''}.`
+      );
+      // The open track panel would be empty after dropping the cache; reload it.
+      if (refreshed.type === 'album' && openTracks === key) {
+        void loadAlbumTracks(refreshed);
+      }
+    } catch (err) {
+      setError(err instanceof SpotifyApiError ? err.message : 'Could not refresh that cover.');
+    } finally {
+      setRefreshingCover((current) => (current === key ? null : current));
     }
   };
 
@@ -560,10 +607,25 @@ export function SpotifyCoverCard() {
                   </div>
 
                   {cover.warning && (
-                    <p className="text-[11px] leading-relaxed text-amber-600 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-[12px] px-2.5 py-2 flex items-start gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
-                      <span className="min-w-0">{cover.warning}</span>
-                    </p>
+                    <div className="text-[11px] leading-relaxed text-amber-600 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-[12px] px-2.5 py-2 space-y-1.5">
+                      <p className="flex items-start gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span className="min-w-0">{cover.warning}</span>
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void handleRetryCover(cover)}
+                        disabled={refreshingCover === key}
+                        className="min-h-[44px] px-3 rounded-full bg-[var(--surface-raised)] border border-[var(--border)] text-[11px] font-bold inline-flex items-center gap-1.5 text-[var(--muted)] hover:text-[var(--text)] transition-colors disabled:opacity-60 disabled:cursor-wait cursor-pointer"
+                      >
+                        {refreshingCover === key ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        {refreshingCover === key ? 'Retrying…' : 'Retry metadata'}
+                      </button>
+                    </div>
                   )}
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -608,12 +670,27 @@ export function SpotifyCoverCard() {
                         <p className="text-[11px] text-[var(--muted)]">Loading track list…</p>
                       )}
                       {trackError && (
-                        <p
-                          role="alert"
-                          className="text-[11px] leading-relaxed text-red-600 dark:text-red-300 bg-red-500/10 border border-red-500/25 rounded-[12px] px-3 py-2"
-                        >
-                          {trackError}
-                        </p>
+                        <div className="space-y-1.5">
+                          <p
+                            role="alert"
+                            className="text-[11px] leading-relaxed text-red-600 dark:text-red-300 bg-red-500/10 border border-red-500/25 rounded-[12px] px-3 py-2"
+                          >
+                            {trackError}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => void loadAlbumTracks(cover)}
+                            disabled={tracksLoading === key}
+                            className="min-h-[44px] px-3 rounded-full bg-[var(--surface-raised)] border border-[var(--border)] text-[11px] font-bold inline-flex items-center gap-1.5 text-[var(--muted)] hover:text-[var(--text)] transition-colors disabled:opacity-60 disabled:cursor-wait cursor-pointer"
+                          >
+                            {tracksLoading === key ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                            )}
+                            {tracksLoading === key ? 'Retrying…' : 'Retry track list'}
+                          </button>
+                        </div>
                       )}
                       {tracks &&
                         (tracks.length > 0 ? (

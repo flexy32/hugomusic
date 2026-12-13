@@ -9,7 +9,7 @@
  * Supported endpoints (Personal tier spec):
  *   GET /v1/albums?ids=…                 (up to 20 album IDs, one request)
  *   GET /v1/albums/{id}
- *   GET /v1/albums/{id}/tracks?limit=50
+ *   GET /v1/albums/{id}/tracks?limit=50  (paginated with offset)
  *   GET /v1/playlists/{playlist_id}/images
  *   GET /v1/playlists/{id}?fields=…      (optional name/owner/track count)
  *
@@ -67,6 +67,12 @@ export interface SpotifyCoverBatch {
 
 /** Spot's "Get Several Albums" endpoint accepts at most 20 IDs per request. */
 export const MAX_SPOTIFY_RESOURCES = 20;
+
+/** Page size for `GET /v1/albums/{id}/tracks`. Spotify caps this at 50. */
+const ALBUM_TRACKS_PAGE_SIZE = 50;
+
+/** Safety stop so a misbehaving response cannot page forever. */
+const ALBUM_TRACKS_MAX = 500;
 
 export class SpotifyApiError extends Error {
   readonly status?: number;
@@ -775,8 +781,9 @@ export async function fetchSpotifyCovers(
 }
 
 /**
- * Loads the track list for one album via `GET /v1/albums/{id}/tracks`.
- * Metadata only — no playback URLs are requested.
+ * Loads the track list for one album via `GET /v1/albums/{id}/tracks`,
+ * following `offset` pages until the album is exhausted (Spotify serves at most
+ * 50 per page). Metadata only — no playback URLs are requested.
  */
 export async function fetchSpotifyAlbumTracks(
   albumId: string,
@@ -787,15 +794,50 @@ export async function fetchSpotifyAlbumTracks(
   }
 
   const context = await resolveSpotifyContext(tokenOverride);
-  const payload = await spotifyGet(
-    `/albums/${albumId}/tracks?limit=50`,
-    context.token,
-    context.renew
-  );
-  const root = asRecord(payload);
-  const items = Array.isArray(root?.items) ? root.items : [];
+  const tracks: SpotifyTrack[] = [];
+  let offset = 0;
+  let total: number | null = null;
 
-  return items.map(toTrack).filter((track): track is SpotifyTrack => track !== null);
+  while (tracks.length < ALBUM_TRACKS_MAX) {
+    const payload = await spotifyGet(
+      `/albums/${albumId}/tracks?limit=${ALBUM_TRACKS_PAGE_SIZE}&offset=${offset}`,
+      context.token,
+      context.renew
+    );
+    const root = asRecord(payload);
+    const items = Array.isArray(root?.items) ? root.items : [];
+    if (typeof root?.total === 'number') total = root.total;
+
+    const page = items.map(toTrack).filter((track): track is SpotifyTrack => track !== null);
+    tracks.push(...page);
+
+    // A short page means the end; `total` guards against weird offsets.
+    offset += items.length;
+    if (items.length < ALBUM_TRACKS_PAGE_SIZE) break;
+    if (total !== null && offset >= total) break;
+  }
+
+  return tracks.slice(0, ALBUM_TRACKS_MAX);
+}
+
+/**
+ * Re-fetches a single saved cover, e.g. to clear a non-fatal `warning` after
+ * reconnecting Spotify. Throws if the retry still cannot resolve the cover.
+ */
+export async function refreshSpotifyCover(
+  cover: Pick<SpotifyCover, 'type' | 'id'>,
+  tokenOverride?: string
+): Promise<SpotifyCover> {
+  const batch = await fetchSpotifyCovers(
+    `spotify:${cover.type}:${cover.id}`,
+    cover.type,
+    tokenOverride
+  );
+  const refreshed = batch.covers[0];
+  if (!refreshed) {
+    throw new SpotifyApiError('Spotify returned no cover for that link.');
+  }
+  return refreshed;
 }
 
 export function getSpotifyEmbedUrl(cover: Pick<SpotifyCover, 'type' | 'id'>): string {
