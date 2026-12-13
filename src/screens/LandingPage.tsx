@@ -14,7 +14,7 @@ const NAV_LINKS = ['Home', 'Story', 'Collection', 'Inquire'] as const;
 const EASE_ENTRANCE = 'ease-[cubic-bezier(0.16,1,0.3,1)]';
 const EASE_OVERLAY = 'ease-[cubic-bezier(0.76,0,0.24,1)]';
 
-export function LandingPage(_props: LandingPageProps) {
+export function LandingPage({ onLaunchPlayer }: LandingPageProps) {
   const [navMounted, setNavMounted] = useState(false);
   const [heroMounted, setHeroMounted] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -182,6 +182,22 @@ export function LandingPage(_props: LandingPageProps) {
           >
             Join the waitlist
           </a>
+
+          <div
+            style={{ transitionDelay: heroMounted ? '900ms' : '0ms' }}
+            className={`mt-6 ${heroMotion}`}
+          >
+            <a
+              href="#/player"
+              onClick={(event) => {
+                event.preventDefault();
+                onLaunchPlayer?.();
+              }}
+              className="text-xs font-medium uppercase tracking-[0.2em] text-white/60 transition-colors hover:text-white md:text-sm"
+            >
+              Open the web player →
+            </a>
+          </div>
         </div>
       </section>
     </div>
