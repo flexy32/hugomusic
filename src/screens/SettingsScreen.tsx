@@ -32,7 +32,7 @@ const SLEEP_OPTIONS: { label: string; minutes: number | null }[] = [
   { label: '60 min', minutes: 60 },
 ];
 
-export function SettingsScreen({ onBackToWebsite }: { onBackToWebsite?: () => void }) {
+export function SettingsScreen() {
   const theme = usePlayerStore((s) => s.theme);
   const dynamicArtTheme = usePlayerStore((s) => s.dynamicArtTheme);
   const volume = usePlayerStore((s) => s.volume);
@@ -397,15 +397,6 @@ export function SettingsScreen({ onBackToWebsite }: { onBackToWebsite?: () => vo
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {onBackToWebsite && (
-            <button
-              type="button"
-              onClick={onBackToWebsite}
-              className="min-h-[48px] px-5 rounded-full bg-[var(--surface-raised)] border border-[var(--border)] text-sm font-bold hover:bg-[var(--accent)] hover:text-[var(--on-accent)] transition-colors cursor-pointer"
-            >
-              Open Hugo Music Website
-            </button>
-          )}
           <a
             href="https://github.com/flexy32/hugomusic"
             target="_blank"

@@ -18,7 +18,7 @@ For the full file-by-file architecture and feature map, see [PROJECT_OVERVIEW.md
 *(Note: Use `npm.cmd` instead of `npm` on Windows PowerShell if `npm.ps1` is blocked by execution policy.)*
 
 ## Architecture at a Glance
-- **Entry & Routing**: `src/main.tsx` → `src/App.tsx` (hash-based routing: `#/` = `LandingPage`, `#/player` = Web Player). `public/404.html` redirects unknown subpaths on GitHub Pages back to `/hugomusic/#/player` or `/hugomusic/`.
+- **Entry & Routing**: `src/main.tsx` → `src/App.tsx`. The app opens directly in the Web Player at both `/` and `#/player`; `#/player/lab` deep-links the Explore gallery. `public/404.html` redirects unknown subpaths on GitHub Pages back to `/hugomusic/#/player` or `/hugomusic/`.
 - **State (`src/store/usePlayerStore.ts`)**: Single Zustand store persisted under `localStorage` key `hugo-music-storage-v3`. Holds queue, playback state, `recentTrackIds`, `customPlaylists`, `likedIds`, `playCounts`, `secondsListened`, `weeklyActivity`, `theme`, `dynamicArtTheme`, `volume`, `eqBands`/`eqEnabled`/`eqPreset`, `crossfadeSeconds`, and `sleepTimer*`.
 - **Audio Engine (`src/hooks/useAudioEngine.ts`)**: Owns the HTML5 `<audio>` element, Web Audio chain (`MediaElementAudioSourceNode` → 5 `BiquadFilterNode`s `[60, 250, 1000, 4000, 12000] Hz` → `GainNode` for crossfade → `AnalyserNode` for live visualizer → `destination`), next-track preloading (`preloadAudioRef`), Media Session API handlers, and persisted position restore on `loadedmetadata`.
 - **Catalog (`src/services/musicService.ts`)**: `IMusicService` + `DemoMusicService` backed by 9 local royalty-free `.wav` tracks in `public/audio/` and 4 mood/time-of-day mixes (`Late Night`, `Study Focus`, `Workout Drive`, `Morning Warmup`).
@@ -29,6 +29,6 @@ For the full file-by-file architecture and feature map, see [PROJECT_OVERVIEW.md
 1. **Design Language**: Keep `Instrument Serif` display headings + `Inter` body font + CSS theme tokens (`--bg`, `--surface`, `--surface-raised`, `--text`, `--muted`, `--border`, `--accent`, `--on-accent`, `--accent-soft`) defined in `src/index.css` and `src/styles/theme.css`.
 2. **No Accent Hue Slider**: The Accent Hue slider in `SettingsScreen.tsx` was intentionally removed; keep **Dynamic Album Art Colors** in the Theme card.
 3. **Accessibility & Motion**: Maintain `44px–48px+` touch targets, `aria-label` on all icon buttons, `focus-visible` outlines, and `prefers-reduced-motion` fallbacks on all animations.
-4. **No Autoplay on Page Load**: Do not auto-play video or audio on initial page load. On `LandingPage.tsx`, the **Lyrics** button animates in automatically only when the user plays the hero visual video.
+4. **Autoplay**: The Web Player's full-screen backdrop video (`src/components/PlayerBackdrop.tsx`) is muted and auto-plays by design. Do not add audible autoplay or additional page-load audio, and keep the backdrop hidden under `prefers-reduced-motion`.
 5. **Licensed / Royalty-Free Audio Only**: Only use local `.wav` files or properly licensed/royalty-free sources (e.g. Jamendo, Free Music Archive).
 6. **Responsive Breakpoints**: Verify layout at `360px`, `768px`, and `1280px` with no horizontal overflow.

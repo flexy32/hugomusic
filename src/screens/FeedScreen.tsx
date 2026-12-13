@@ -11,10 +11,9 @@ import { HugoLogo } from '../components/HugoLogo';
 interface FeedScreenProps {
   onSelectMood: (mood: MoodId) => void;
   onRetryLibrary: () => void;
-  onBackToWebsite?: () => void;
 }
 
-export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: FeedScreenProps) {
+export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
   const [shelves, setShelves] = useState<HomeShelves | null>(null);
   const [shelvesLoading, setShelvesLoading] = useState(true);
   const [shelvesError, setShelvesError] = useState<string | null>(null);
@@ -183,16 +182,6 @@ export function FeedScreen({ onSelectMood, onRetryLibrary, onBackToWebsite }: Fe
               <Sun className="w-4 h-4" aria-hidden="true" />
             )}
           </button>
-
-          {onBackToWebsite && (
-            <button
-              type="button"
-              onClick={onBackToWebsite}
-              className="min-[901px]:hidden min-h-[44px] px-4 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs font-bold text-[var(--muted)] hover:text-[var(--text)] shrink-0 cursor-pointer"
-            >
-              Website
-            </button>
-          )}
         </div>
       </header>
 

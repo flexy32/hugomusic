@@ -17,8 +17,8 @@ A responsive web music player inspired by the open-source Android music player *
 
 ## Routes
 
-- `/` — Hugo Music landing website (Hero with interactive *Neon Tide* preview, Features, APK Download, Install steps, FAQ) with **Open Web Player** / **Launch Web Player** buttons.
-- `/#/player` — Full Hugo Music Web Player (Feed, Search, Playlists, Stats, Settings, Mini-player, Now Playing).
+- `/` and `/#/player` — Full Hugo Music Web Player (Feed, Search, Playlists, Stats, Settings, Mini-player, Now Playing) over a full-screen looping video backdrop.
+- `/#/player/lab` — Explore WebGL gallery deep link.
 
 ## Run Instructions
 

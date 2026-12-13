@@ -1,6 +1,5 @@
 import {
   Activity,
-  ArrowLeft,
   Compass,
   Disc3,
   Heart,
@@ -20,7 +19,6 @@ interface NavigationProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   likedCount: number;
-  onBackToWebsite?: () => void;
 }
 
 const NAV_ITEMS: { id: NavTab; label: string; icon: typeof Compass }[] = [
@@ -32,7 +30,7 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: typeof Compass }[] = [
   { id: 'settings', label: 'Settings', icon: SlidersHorizontal },
 ];
 
-export function Navigation({ activeTab, onSelectTab, likedCount, onBackToWebsite }: NavigationProps) {
+export function Navigation({ activeTab, onSelectTab, likedCount }: NavigationProps) {
   const theme = usePlayerStore((s) => s.theme);
   const setTheme = usePlayerStore((s) => s.setTheme);
   const resolvedTheme = resolveTheme(theme);
@@ -43,7 +41,7 @@ export function Navigation({ activeTab, onSelectTab, likedCount, onBackToWebsite
     <>
       {/* Desktop Left Rail (> 900px) */}
       <aside
-        className="hidden min-[901px]:flex flex-col w-[248px] shrink-0 border-r border-[var(--border)] bg-[var(--surface)]/65 backdrop-blur-xl px-4 py-6 justify-between sticky top-0 h-dvh"
+        className="relative z-10 hidden min-[901px]:flex flex-col w-[248px] shrink-0 border-r border-[var(--border)] bg-[var(--surface)]/65 backdrop-blur-xl px-4 py-6 justify-between sticky top-0 h-dvh"
         aria-label="Primary navigation"
       >
         <div>
@@ -128,16 +126,6 @@ export function Navigation({ activeTab, onSelectTab, likedCount, onBackToWebsite
             </span>
           </button>
 
-          {onBackToWebsite && (
-            <button
-              type="button"
-              onClick={onBackToWebsite}
-              className="min-h-[48px] w-full flex items-center gap-2.5 px-4 rounded-[18px] text-sm font-semibold text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)] border border-[var(--border)] transition-colors cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-              <span>Hugo Music Website</span>
-            </button>
-          )}
         </div>
       </aside>
 

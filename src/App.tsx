@@ -8,7 +8,7 @@ import { consumeSpotifyReturnView } from './services/spotifyAuth';
 import { Navigation } from './components/Navigation';
 import { MiniPlayer } from './components/MiniPlayer';
 import { NowPlayingModal } from './components/NowPlayingModal';
-import { LandingPage } from './screens/LandingPage';
+import { PlayerBackdrop } from './components/PlayerBackdrop';
 import { FeedScreen } from './screens/FeedScreen';
 import { SearchScreen } from './screens/SearchScreen';
 import { PlaylistsScreen } from './screens/PlaylistsScreen';
@@ -19,14 +19,8 @@ const LabGalleryScreen = lazy(() =>
   import('./screens/LabGalleryScreen').then((m) => ({ default: m.LabGalleryScreen }))
 );
 
-function isPlayerHash(): boolean {
-  if (typeof window === 'undefined') return false;
-  return window.location.hash.startsWith('#/player');
-}
-
 export function App() {
   const [searchMood, setSearchMood] = useState<MoodId | null>(null);
-  const [inPlayer, setInPlayer] = useState<boolean>(() => isPlayerHash());
 
   const activeTab = usePlayerStore((s) => s.activeTab);
   const setActiveTab = usePlayerStore((s) => s.setActiveTab);
@@ -37,7 +31,6 @@ export function App() {
   const tracks = usePlayerStore((s) => s.tracks);
   const currentTrackId = usePlayerStore((s) => s.currentTrackId);
   const isLoadingLibrary = usePlayerStore((s) => s.isLoadingLibrary);
-  const playTrack = usePlayerStore((s) => s.playTrack);
   const setLibraryState = usePlayerStore((s) => s.setLibraryState);
 
   const { analyserRef } = useAudioEngine();
@@ -61,12 +54,6 @@ export function App() {
 
   // Apply theme + accent hue (or dynamic album-art hue) and listen for system color-scheme changes
   useEffect(() => {
-    if (!inPlayer) {
-      const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute('content', '#000000');
-      return;
-    }
-
     const activeTrack = tracks.find((t) => t.id === currentTrackId) ?? null;
     const artHue =
       dynamicArtTheme && activeTrack ? extractHueFromGradient(activeTrack.artwork.gradient) : null;
@@ -81,25 +68,20 @@ export function App() {
     const handler = () => applyThemeToDocument(theme, effectiveHue);
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);
-  }, [inPlayer, theme, accentHue, dynamicArtTheme, tracks, currentTrackId]);
+  }, [theme, accentHue, dynamicArtTheme, tracks, currentTrackId]);
 
-  // Per-song document title when in the player
+  // Per-song document title
   useEffect(() => {
     const currentTrack = tracks.find((t) => t.id === currentTrackId) ?? null;
-    if (inPlayer && currentTrack) {
-      document.title = `${currentTrack.title} - ${currentTrack.artist} | Hugo Music`;
-    } else if (inPlayer) {
-      document.title = 'Hugo Music';
-    } else {
-      document.title = 'Aurevon';
-    }
-  }, [inPlayer, tracks, currentTrackId]);
+    document.title = currentTrack
+      ? `${currentTrack.title} - ${currentTrack.artist} | Hugo Music`
+      : 'Hugo Music';
+  }, [tracks, currentTrackId]);
 
+  // Deep link: #/player/lab opens the Explore gallery.
   useEffect(() => {
     const syncFromHash = () => {
-      const hash = window.location.hash;
-      setInPlayer(isPlayerHash());
-      if (hash === '#/player/lab') {
+      if (window.location.hash === '#/player/lab') {
         setActiveTab('lab');
       }
     };
@@ -111,15 +93,13 @@ export function App() {
   // After Spotify redirects back, open Settings so the connection result or
   // the failure reason is visible instead of silently landing on Feed.
   useEffect(() => {
-    if (!inPlayer) return;
     if (consumeSpotifyReturnView()) {
       setActiveTab('settings');
     }
-  }, [inPlayer, setActiveTab]);
+  }, [setActiveTab]);
 
   // Global keyboard shortcuts inside the Web Player
   useEffect(() => {
-    if (!inPlayer) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (
@@ -155,54 +135,27 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [inPlayer]);
-
-  const handleLaunchPlayer = (autoPlayNeonTide = false) => {
-    window.location.hash = '#/player';
-    setInPlayer(true);
-    window.scrollTo({ top: 0 });
-    if (autoPlayNeonTide && tracks.length > 0) {
-      const neonTide = tracks.find((t) => t.id === 'neon-tide') ?? tracks[0];
-      playTrack(neonTide, tracks);
-    }
-  };
-
-  const handleLaunchLab = () => {
-    window.location.hash = '#/player/lab';
-    setActiveTab('lab');
-    setInPlayer(true);
-    window.scrollTo({ top: 0 });
-  };
-
-  const handleBackToWebsite = () => {
-    window.location.hash = '';
-    setInPlayer(false);
-    window.scrollTo({ top: 0 });
-  };
+  }, []);
 
   const handleSelectMoodFromFeed = (mood: MoodId) => {
     setSearchMood(mood);
     setActiveTab('search');
   };
 
-  if (!inPlayer) {
-    return <LandingPage onLaunchPlayer={handleLaunchPlayer} onLaunchLab={handleLaunchLab} />;
-  }
-
   return (
-    <div className="min-h-dvh flex bg-[var(--bg)] text-[var(--text)]">
+    <div className="relative min-h-dvh flex bg-[var(--bg)] text-[var(--text)]">
+      <PlayerBackdrop />
       <Navigation
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         likedCount={likedIds.length}
-        onBackToWebsite={handleBackToWebsite}
       />
 
       <main
         className={
           activeTab === 'lab'
-            ? 'flex-1 min-w-0 h-dvh overflow-hidden pb-[140px] min-[901px]:pb-[92px]'
-            : 'flex-1 min-w-0 px-4 sm:px-8 pt-6 pb-[160px] min-[901px]:pb-[112px]'
+            ? 'relative z-10 flex-1 min-w-0 h-dvh overflow-hidden pb-[140px] min-[901px]:pb-[92px]'
+            : 'relative z-10 flex-1 min-w-0 px-4 sm:px-8 pt-6 pb-[160px] min-[901px]:pb-[112px]'
         }
       >
         {activeTab === 'lab' ? (
@@ -233,7 +186,6 @@ export function App() {
             <FeedScreen
               onSelectMood={handleSelectMoodFromFeed}
               onRetryLibrary={() => void loadLibrary()}
-              onBackToWebsite={handleBackToWebsite}
             />
           )}
           {activeTab === 'search' &&
@@ -279,9 +231,7 @@ export function App() {
             ) : (
               <StatsScreen onGoToFeed={() => setActiveTab('feed')} />
             ))}
-          {activeTab === 'settings' && (
-            <SettingsScreen onBackToWebsite={handleBackToWebsite} />
-          )}
+          {activeTab === 'settings' && <SettingsScreen />}
         </div>
         )}
       </main>

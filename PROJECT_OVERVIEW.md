@@ -11,14 +11,13 @@ GitHub Pages (/hugomusic/)
   ├── public/404.html ──────────► Redirects subpaths (/hugomusic/player) to /hugomusic/#/player
   ├── index.html ───────────────► Loads self-hosted fonts, manifest.webmanifest, theme-color, OG tags
   └── src/main.tsx ─────────────► Mounts <App /> + registers public/sw.js (production only)
-        └── src/App.tsx
-              ├── Hash "#/" ────► LandingPage (hero video, animated Lyrics button, Features, Studio EQ, Install, About/Credits)
-              └── Hash "#/player"
-                    ├── useAudioEngine() ◄──► usePlayerStore (Zustand + localStorage)
-                    ├── Navigation (Desktop sidebar + Mobile bottom bar + Dark/Light toggle)
-                    ├── Screens: FeedScreen | SearchScreen | PlaylistsScreen | StatsScreen | SettingsScreen
-                    ├── MiniPlayer (persistent bottom bar + seek + volume + shuffle/repeat + error alert)
-                    └── NowPlayingModal (Artwork + AudioVisualizer, Synced Lyrics, Drag-to-Reorder Queue, Save PNG Card)
+        └── src/App.tsx (Web Player at "/" and "#/player")
+              ├── PlayerBackdrop (muted looping video + theme-aware scrim, fade/scale entrance)
+              ├── useAudioEngine() ◄──► usePlayerStore (Zustand + localStorage)
+              ├── Navigation (Desktop sidebar + Mobile bottom bar + Dark/Light toggle)
+              ├── Screens: FeedScreen | SearchScreen | PlaylistsScreen | StatsScreen | SettingsScreen
+              ├── MiniPlayer (persistent bottom bar + seek + volume + shuffle/repeat + error alert)
+              └── NowPlayingModal (Artwork + AudioVisualizer, Synced Lyrics, Drag-to-Reorder Queue, Save PNG Card)
 ```
 
 ---
@@ -64,11 +63,11 @@ GitHub Pages (/hugomusic/)
 | `src/components/AudioVisualizer.tsx` | 28-bar real-time canvas frequency visualizer powered by `AnalyserNode.getByteFrequencyData()` (respects `prefers-reduced-motion`). |
 | `src/components/TrackArtworkCard.tsx` | Procedural SVG + gradient artwork renderer with active playing indicator. |
 | `src/components/HugoLogo.tsx` | Lazy-loaded brand logo (`loading="lazy"`, `decoding="async"`). |
+| `src/components/PlayerBackdrop.tsx` | Full-screen muted looping video behind the player with a theme-aware scrim (`bg-[var(--bg)]/80`), 300ms mount + 1400ms fade/scale entrance, and `prefers-reduced-motion` opt-out. |
 
 ### Screens (`src/screens/`)
 | File | Purpose |
 | --- | --- |
-| `src/screens/LandingPage.tsx` | Editorial landing page (`#/`) with Play/Pause hero visual (no autoplay), motion-animated **Lyrics** button when video plays, Features, Live Studio EQ, Android APK Install, and **LastWave-Native** About & Credits. |
 | `src/screens/FeedScreen.tsx` | Home feed with greeting, mobile Dark/Light toggle, **Continue listening**, **Jump back in**, **Moods**, **Picked for you** (Play Next / Queue / Like), and **Mixes to explore** (with time-of-day `"For Now"` highlight). |
 | `src/screens/SearchScreen.tsx` | Fast search with 160ms debounced **Songs / Artists / Albums** suggestion chips and mood filter chips. |
 | `src/screens/PlaylistsScreen.tsx` | **Liked**, **Top (Most Played)**, and **Custom** playlists (`localStorage`-persisted create/delete/add-tracks/play). |
