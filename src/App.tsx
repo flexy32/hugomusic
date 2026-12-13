@@ -63,7 +63,7 @@ export function App() {
   useEffect(() => {
     if (!inPlayer) {
       const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute('content', '#FFFFFF');
+      if (metaTheme) metaTheme.setAttribute('content', '#000000');
       return;
     }
 
@@ -88,8 +88,10 @@ export function App() {
     const currentTrack = tracks.find((t) => t.id === currentTrackId) ?? null;
     if (inPlayer && currentTrack) {
       document.title = `${currentTrack.title} - ${currentTrack.artist} | Hugo Music`;
+    } else if (inPlayer) {
+      document.title = 'Hugo Music';
     } else {
-      document.title = 'Hugo Music — Music Player for Android & Web';
+      document.title = 'Aurevon';
     }
   }, [inPlayer, tracks, currentTrackId]);
 
