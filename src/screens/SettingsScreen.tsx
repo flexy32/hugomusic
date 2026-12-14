@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import {
   Info,
   Moon,
@@ -33,7 +33,6 @@ const SLEEP_OPTIONS: { label: string; minutes: number | null }[] = [
 
 export function SettingsScreen() {
   const theme = usePlayerStore((s) => s.theme);
-  const dynamicArtTheme = usePlayerStore((s) => s.dynamicArtTheme);
   const volume = usePlayerStore((s) => s.volume);
   const eqBands = usePlayerStore((s) => s.eqBands);
   const eqEnabled = usePlayerStore((s) => s.eqEnabled);
@@ -43,7 +42,6 @@ export function SettingsScreen() {
   const sleepTimerEndsAt = usePlayerStore((s) => s.sleepTimerEndsAt);
 
   const setTheme = usePlayerStore((s) => s.setTheme);
-  const setDynamicArtTheme = usePlayerStore((s) => s.setDynamicArtTheme);
   const setVolume = usePlayerStore((s) => s.setVolume);
   const setEqBand = usePlayerStore((s) => s.setEqBand);
   const setEqPreset = usePlayerStore((s) => s.setEqPreset);
@@ -134,23 +132,19 @@ export function SettingsScreen() {
 
         <div className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--border)]">
           <div>
-            <div className="text-sm font-bold">Dynamic Album Art Colors</div>
+            <div className="text-sm font-bold">Accent Color</div>
             <div className="text-xs text-[var(--muted)]">
-              Extract accent color automatically from the active track&apos;s artwork
+              Fixed Ivory accent used across the player
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setDynamicArtTheme(!dynamicArtTheme)}
-            aria-pressed={dynamicArtTheme}
-            className={`min-h-[40px] px-4 rounded-full text-xs font-extrabold shrink-0 transition-colors cursor-pointer ${
-              dynamicArtTheme
-                ? 'bg-[var(--accent)] text-[var(--on-accent)]'
-                : 'bg-[var(--surface-raised)] text-[var(--muted)]'
-            }`}
-          >
-            {dynamicArtTheme ? 'On' : 'Off'}
-          </button>
+          <div className="inline-flex items-center gap-2 min-h-[40px] px-3 rounded-full bg-[var(--surface-raised)] border border-[var(--border)]">
+            <span
+              className="w-4 h-4 rounded-full border border-[var(--border)]"
+              style={{ background: '#DAC0A7' }}
+              aria-hidden="true"
+            />
+            <span className="text-xs font-extrabold text-[var(--text)]">#DAC0A7</span>
+          </div>
         </div>
       </section>
 
@@ -211,7 +205,7 @@ export function SettingsScreen() {
                 5-Band Equalizer
               </h2>
               <p className="text-xs text-[var(--muted)]">
-                Web Audio biquad filters · {eqPreset}
+                Web Audio biquad filters Â· {eqPreset}
               </p>
             </div>
           </div>
@@ -377,7 +371,7 @@ export function SettingsScreen() {
               About Hugo Music
             </h2>
             <p className="text-xs text-[var(--muted)]">
-              Version 4.2.2 · Web Player · flexy32.github.io/hugomusic
+              Version 4.2.2 Â· Web Player Â· flexy32.github.io/hugomusic
             </p>
           </div>
         </div>
@@ -388,7 +382,7 @@ export function SettingsScreen() {
             <strong className="text-[var(--text)]">Hugo Music</strong> is a distraction-free web and
             Android music player featuring 24 curated tracks across 8 editorial mixes, synced lyrics,
             a live 5-band Web Audio equalizer, smooth crossfades, dynamic album-art theming, and an
-            interactive WebGL Explore gallery—all installable as an offline-ready PWA.
+            interactive WebGL Explore galleryâ€”all installable as an offline-ready PWA.
           </div>
         </div>
 
@@ -406,3 +400,5 @@ export function SettingsScreen() {
     </div>
   );
 }
+
+

@@ -3,7 +3,7 @@ import { musicService, getMusicSourceLabel } from './services/musicService';
 import { usePlayerStore } from './store/usePlayerStore';
 import { useAudioEngine } from './hooks/useAudioEngine';
 import type { MoodId } from './types/music';
-import { applyThemeToDocument, extractHueFromGradient } from './utils/theme';
+import { applyThemeToDocument } from './utils/theme';
 import { consumeSpotifyReturnView } from './services/spotifyAuth';
 import { loadLocalTracks } from './services/localLibrary';
 import { Navigation } from './components/Navigation';
@@ -28,7 +28,6 @@ export function App() {
   const setActiveTab = usePlayerStore((s) => s.setActiveTab);
   const theme = usePlayerStore((s) => s.theme);
   const accentHue = usePlayerStore((s) => s.accentHue);
-  const dynamicArtTheme = usePlayerStore((s) => s.dynamicArtTheme);
   const likedIds = usePlayerStore((s) => s.likedIds);
   const tracks = usePlayerStore((s) => s.tracks);
   const currentTrackId = usePlayerStore((s) => s.currentTrackId);
@@ -65,23 +64,18 @@ export function App() {
     void loadLibrary();
   }, [loadLibrary]);
 
-  // Apply theme + accent hue (or dynamic album-art hue) and listen for system color-scheme changes
+  // Apply theme + fixed Ivory accent and listen for system color-scheme changes
   useEffect(() => {
-    const activeTrack = tracks.find((t) => t.id === currentTrackId) ?? null;
-    const artHue =
-      dynamicArtTheme && activeTrack ? extractHueFromGradient(activeTrack.artwork.gradient) : null;
-    const effectiveHue = artHue ?? accentHue;
-
-    applyThemeToDocument(theme, effectiveHue);
+    applyThemeToDocument(theme, accentHue);
 
     if (theme !== 'system' || typeof window === 'undefined' || !window.matchMedia) {
       return;
     }
     const mq = window.matchMedia('(prefers-color-scheme: light)');
-    const handler = () => applyThemeToDocument(theme, effectiveHue);
+    const handler = () => applyThemeToDocument(theme, accentHue);
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);
-  }, [theme, accentHue, dynamicArtTheme, tracks, currentTrackId]);
+  }, [theme, accentHue]);
 
   // Per-song document title
   useEffect(() => {
