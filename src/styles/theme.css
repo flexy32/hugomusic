@@ -1,13 +1,17 @@
 :root {
-  --background: #ffffff;
+  --background: #000000;
 }
 
 .font-display-serif {
-  font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
+  font-family: "Lato", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 .font-editorial-body {
-  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Lato", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.font-brand {
+  font-family: "Lato", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 @keyframes fadeRise {

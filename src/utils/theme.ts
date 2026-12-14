@@ -19,14 +19,9 @@ export function computeAccentTokens(_hue: number, _isLight: boolean): {
   };
 }
 
-export function resolveTheme(mode: ThemeMode): 'light' | 'dark' | 'amoled' {
-  if (mode === 'system') {
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)').matches) {
-      return 'light';
-    }
-    return 'dark';
-  }
-  return mode;
+export function resolveTheme(_mode: ThemeMode): 'light' | 'dark' | 'amoled' {
+  // Dark theme is the primary/only site theme.
+  return 'dark';
 }
 
 function rgbToHue(r: number, g: number, b: number): number {

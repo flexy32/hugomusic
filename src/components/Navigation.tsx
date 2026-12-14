@@ -1,19 +1,14 @@
 ﻿import {
   Activity,
   Compass,
-  Disc3,
   Heart,
   Library,
-  Moon,
   PlusSquare,
   ScanSearch,
   SlidersHorizontal,
   Sparkles,
-  Sun,
 } from 'lucide-react';
 import type { NavTab } from '../types/music';
-import { usePlayerStore } from '../store/usePlayerStore';
-import { resolveTheme } from '../utils/theme';
 import { HugoLogo } from './HugoLogo';
 
 interface NavigationProps {
@@ -33,17 +28,11 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: typeof Compass }[] = [
 ];
 
 export function Navigation({ activeTab, onSelectTab, likedCount }: NavigationProps) {
-  const theme = usePlayerStore((s) => s.theme);
-  const setTheme = usePlayerStore((s) => s.setTheme);
-  const resolvedTheme = resolveTheme(theme);
-  const isLight = resolvedTheme === 'light';
-  const toggleTheme = () => setTheme(isLight ? 'dark' : 'light');
-
   return (
     <>
       {/* Desktop Left Rail (> 900px) */}
       <aside
-        className="relative z-10 hidden min-[901px]:flex flex-col w-[248px] shrink-0 border-r border-[var(--border)] bg-[var(--surface)]/65 backdrop-blur-xl px-4 py-6 justify-between sticky top-0 h-dvh"
+        className="relative z-10 hidden min-[901px]:flex flex-col w-[248px] shrink-0 border-r border-white/10 bg-black/25 backdrop-blur-2xl px-4 py-6 justify-between sticky top-0 h-dvh"
         aria-label="Primary navigation"
       >
         <div>
@@ -51,16 +40,9 @@ export function Navigation({ activeTab, onSelectTab, likedCount }: NavigationPro
             <HugoLogo size={36} className="rounded-lg" />
             <div>
               <div className="flex items-baseline gap-1.5">
-                <span className="font-display-serif text-3xl tracking-tight leading-none">
+                <span className="font-brand text-3xl font-bold tracking-tight leading-none text-white">
                   Hugo
                 </span>
-                <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-[var(--muted)]">
-                  MUSIC
-                </span>
-              </div>
-              <div className="text-[11px] text-[var(--muted)] mt-1 flex items-center gap-1">
-                <Disc3 className="w-3 h-3 text-[var(--accent)]" aria-hidden="true" />
-                Web Player
               </div>
             </div>
           </div>
@@ -103,31 +85,11 @@ export function Navigation({ activeTab, onSelectTab, likedCount }: NavigationPro
         </div>
 
         <div className="space-y-2.5">
-          <div className="rounded-[20px] bg-[var(--surface-raised)]/70 border border-[var(--border)] p-4">
+          <div className="rounded-[20px] bg-black/25 backdrop-blur-md border border-white/10 p-4">
             <div className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Audio Engine</div>
             <div className="text-sm font-semibold mt-1">HTML5 + 5-Band EQ</div>
             <div className="text-xs text-[var(--muted)] mt-1">Web Audio biquad chain active</div>
           </div>
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={isLight ? 'Switch to dark theme' : 'Switch to light theme'}
-            className="min-h-[48px] w-full flex items-center justify-between px-4 rounded-[18px] text-sm font-semibold text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)] border border-[var(--border)] transition-colors cursor-pointer"
-          >
-            <span className="flex items-center gap-2.5">
-              {isLight ? (
-                <Moon className="w-4 h-4" aria-hidden="true" />
-              ) : (
-                <Sun className="w-4 h-4" aria-hidden="true" />
-              )}
-              <span>{isLight ? 'Dark Mode' : 'Light Mode'}</span>
-            </span>
-            <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
-              {resolvedTheme}
-            </span>
-          </button>
-
         </div>
       </aside>
 

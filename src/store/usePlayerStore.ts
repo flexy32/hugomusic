@@ -128,7 +128,7 @@ export const usePlayerStore = create<PlayerState>()(
       seekRequest: null,
       crossfadeSeconds: 0,
 
-      theme: 'light',
+      theme: 'dark',
       accentHue: DEFAULT_ACCENT_HUE,
       dynamicArtTheme: true,
       likedIds: [],

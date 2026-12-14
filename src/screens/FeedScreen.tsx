@@ -1,10 +1,10 @@
 ﻿import { useEffect, useState } from 'react';
-import { AlertTriangle, Heart, ListMusic, ListStart, Moon, Play, Plus, RefreshCw, Shuffle, Sparkles, Sun } from 'lucide-react';
+import { AlertTriangle, Heart, ListMusic, ListStart, Play, Plus, RefreshCw, Shuffle, Sparkles } from 'lucide-react';
 import { MOODS, musicService, getMusicSourceLabel } from '../services/musicService';
 import { usePlayerStore } from '../store/usePlayerStore';
 import type { HomeShelves, MoodId, Track } from '../types/music';
 import { formatTime, getGreeting } from '../utils/format';
-import { resolveTheme } from '../utils/theme';
+import { HugoLogo } from '../components/HugoLogo';
 import { TrackArtworkCard } from '../components/TrackArtworkCard';
 import { AddPlaylistDialog } from '../components/AddPlaylistDialog';
 import { HugoLogo } from '../components/HugoLogo';
@@ -34,10 +34,6 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
   const toggleLike = usePlayerStore((s) => s.toggleLike);
   const addToQueue = usePlayerStore((s) => s.addToQueue);
   const playNext = usePlayerStore((s) => s.playNext);
-  const theme = usePlayerStore((s) => s.theme);
-  const setTheme = usePlayerStore((s) => s.setTheme);
-  const resolvedTheme = resolveTheme(theme);
-  const isLightTheme = resolvedTheme === 'light';
   const sourceLabel = getMusicSourceLabel();
 
   const loadShelves = async () => {
@@ -175,11 +171,8 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
         <div className="min-w-0">
           <div className="flex items-center gap-2 min-[901px]:hidden mb-2">
             <HugoLogo size={28} className="rounded-md" />
-            <span className="font-display-serif text-2xl tracking-tight leading-none">
+            <span className="font-brand text-2xl font-bold tracking-tight leading-none text-white">
               Hugo
-            </span>
-            <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-[var(--muted)]">
-              MUSIC
             </span>
           </div>
           <h1 className="font-display-serif text-4xl sm:text-5xl font-normal tracking-[-0.03em] leading-[0.98]">
@@ -212,19 +205,6 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
           >
             <ListMusic className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" />
             <span>Add Playlist</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTheme(isLightTheme ? 'dark' : 'light')}
-            aria-label={isLightTheme ? 'Switch to dark theme' : 'Switch to light theme'}
-            className="min-[901px]:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)] shrink-0 cursor-pointer"
-          >
-            {isLightTheme ? (
-              <Moon className="w-4 h-4" aria-hidden="true" />
-            ) : (
-              <Sun className="w-4 h-4" aria-hidden="true" />
-            )}
           </button>
         </div>
       </header>
@@ -507,6 +487,7 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
     </div>
   );
 }
+
 
 
 
