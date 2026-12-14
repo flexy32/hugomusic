@@ -1,10 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { musicService } from './services/musicService';
+﻿import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { musicService, getMusicSourceLabel } from './services/musicService';
 import { usePlayerStore } from './store/usePlayerStore';
 import { useAudioEngine } from './hooks/useAudioEngine';
 import type { MoodId } from './types/music';
 import { applyThemeToDocument, extractHueFromGradient } from './utils/theme';
 import { consumeSpotifyReturnView } from './services/spotifyAuth';
+import { loadLocalTracks } from './services/localLibrary';
 import { Navigation } from './components/Navigation';
 import { MiniPlayer } from './components/MiniPlayer';
 import { NowPlayingModal } from './components/NowPlayingModal';
@@ -14,6 +15,7 @@ import { SearchScreen } from './screens/SearchScreen';
 import { PlaylistsScreen } from './screens/PlaylistsScreen';
 import { StatsScreen } from './screens/StatsScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { AddSongScreen } from './screens/AddSongScreen';
 
 const LabGalleryScreen = lazy(() =>
   import('./screens/LabGalleryScreen').then((m) => ({ default: m.LabGalleryScreen }))
@@ -36,14 +38,25 @@ export function App() {
   const { analyserRef } = useAudioEngine();
 
   const loadLibrary = useCallback(async () => {
-    setLibraryState({ isLoading: true, error: null });
+    setLibraryState({ isLoading: true, error: null, notice: null });
+    const localPromise = loadLocalTracks().catch((err) => {
+      console.warn('Failed to load local tracks.', err);
+      return [];
+    });
     try {
-      const tracks = await musicService.getTracks();
-      setLibraryState({ tracks, isLoading: false, error: null });
+      const [catalog, localTracks] = await Promise.all([musicService.getTracks(), localPromise]);
+      const notice = /demo/i.test(getMusicSourceLabel()) && !/Jamendo \(auto-fallback/.test(getMusicSourceLabel())
+        ? null
+        : null;
+      setLibraryState({ tracks: catalog, localTracks, isLoading: false, error: null, notice });
     } catch (err) {
+      const localTracks = await localPromise;
       setLibraryState({
+        localTracks,
+        tracks: [],
         isLoading: false,
         error: err instanceof Error ? err.message : 'Failed to load music catalog.',
+        notice: localTracks.length > 0 ? 'Showing your uploaded songs while the online catalog is unavailable.' : null,
       });
     }
   }, [setLibraryState]);
@@ -91,7 +104,7 @@ export function App() {
   }, [setActiveTab]);
 
   // After Spotify redirects back, open the Feed so the connection result or
-  // the failure reason is visible next to the Add Playlist card.
+  // the failure reason is visible next to the Add Playlist dialog.
   useEffect(() => {
     if (consumeSpotifyReturnView()) {
       setActiveTab('feed');
@@ -231,6 +244,7 @@ export function App() {
             ) : (
               <StatsScreen onGoToFeed={() => setActiveTab('feed')} />
             ))}
+          {activeTab === 'add' && <AddSongScreen />}
           {activeTab === 'settings' && <SettingsScreen />}
         </div>
         )}

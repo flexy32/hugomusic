@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react';
-import { AlertTriangle, Heart, ListStart, Moon, Play, Plus, RefreshCw, Shuffle, Sparkles, Sun } from 'lucide-react';
-import { MOODS, musicService } from '../services/musicService';
+﻿import { useEffect, useState } from 'react';
+import { AlertTriangle, Heart, ListMusic, ListStart, Moon, Play, Plus, RefreshCw, Shuffle, Sparkles, Sun } from 'lucide-react';
+import { MOODS, musicService, getMusicSourceLabel } from '../services/musicService';
 import { usePlayerStore } from '../store/usePlayerStore';
 import type { HomeShelves, MoodId, Track } from '../types/music';
 import { formatTime, getGreeting } from '../utils/format';
 import { resolveTheme } from '../utils/theme';
 import { TrackArtworkCard } from '../components/TrackArtworkCard';
-import { AddPlaylistCard } from '../components/AddPlaylistCard';
+import { AddPlaylistDialog } from '../components/AddPlaylistDialog';
 import { HugoLogo } from '../components/HugoLogo';
+import { consumeSpotifyReopenDialog } from '../services/spotifyAuth';
 
 interface FeedScreenProps {
   onSelectMood: (mood: MoodId) => void;
@@ -17,16 +18,17 @@ interface FeedScreenProps {
 export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
   const [shelves, setShelves] = useState<HomeShelves | null>(null);
   const [shelvesLoading, setShelvesLoading] = useState(true);
-  const [shelvesError, setShelvesError] = useState<string | null>(null);
+  const [addPlaylistOpen, setAddPlaylistOpen] = useState(false);
 
   const isLoadingLibrary = usePlayerStore((s) => s.isLoadingLibrary);
   const libraryError = usePlayerStore((s) => s.libraryError);
+  const libraryNotice = usePlayerStore((s) => s.libraryNotice);
   const tracks = usePlayerStore((s) => s.tracks);
+  const likedIds = usePlayerStore((s) => s.likedIds);
   const currentTrackId = usePlayerStore((s) => s.currentTrackId);
+  const isPlaying = usePlayerStore((s) => s.isPlaying);
   const currentTime = usePlayerStore((s) => s.currentTime);
   const recentTrackIds = usePlayerStore((s) => s.recentTrackIds);
-  const isPlaying = usePlayerStore((s) => s.isPlaying);
-  const likedIds = usePlayerStore((s) => s.likedIds);
 
   const playTrack = usePlayerStore((s) => s.playTrack);
   const toggleLike = usePlayerStore((s) => s.toggleLike);
@@ -34,16 +36,18 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
   const playNext = usePlayerStore((s) => s.playNext);
   const theme = usePlayerStore((s) => s.theme);
   const setTheme = usePlayerStore((s) => s.setTheme);
-  const isLightTheme = resolveTheme(theme) === 'light';
+  const resolvedTheme = resolveTheme(theme);
+  const isLightTheme = resolvedTheme === 'light';
+  const sourceLabel = getMusicSourceLabel();
 
   const loadShelves = async () => {
     setShelvesLoading(true);
-    setShelvesError(null);
     try {
       const data = await musicService.getHomeShelves();
       setShelves(data);
     } catch (err) {
-      setShelvesError(err instanceof Error ? err.message : 'Unable to load feed.');
+      console.warn('Could not load the feed.', err);
+      setShelves({ jumpBackIn: [], pickedForYou: tracks.slice(0, 5), mixesToExplore: [] });
     } finally {
       setShelvesLoading(false);
     }
@@ -53,6 +57,13 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
     void loadShelves();
   }, []);
 
+  // Reopen the playlist dialog after Spotify sends the listener back.
+  useEffect(() => {
+    if (consumeSpotifyReopenDialog()) {
+      setAddPlaylistOpen(true);
+    }
+  }, []);
+
   const handlePlayMix = async (mixId: string) => {
     const mixTracks = await musicService.getMixTracks(mixId);
     if (mixTracks.length > 0) {
@@ -60,68 +71,85 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
     }
   };
 
+  const SkeletonTrackRow = ({ i }: { i: number }) => (
+    <div
+      key={i}
+      className="w-full flex items-center gap-3.5 p-2.5 rounded-[20px] bg-[var(--surface)] border border-[var(--border)] animate-pulse"
+      aria-hidden="true"
+    >
+      <div className="w-12 h-12 rounded-[14px] bg-[var(--surface-raised)] shrink-0" />
+      <div className="flex-1 space-y-2">
+        <div className="h-3.5 w-2/3 rounded bg-[var(--surface-raised)]" />
+        <div className="h-3 w-1/2 rounded bg-[var(--surface-raised)]" />
+      </div>
+    </div>
+  );
+
+  const SkeletonArtworkCard = ({ i }: { i: number }) => (
+    <div key={i} className="p-2.5 rounded-[22px] bg-[var(--surface)] border border-[var(--border)] animate-pulse" aria-hidden="true">
+      <div className="w-full aspect-square rounded-[18px] bg-[var(--surface-raised)]" />
+      <div className="px-1 pt-3 pb-1 space-y-2">
+        <div className="h-3.5 w-3/4 rounded bg-[var(--surface-raised)]" />
+        <div className="h-3 w-1/2 rounded bg-[var(--surface-raised)]" />
+      </div>
+    </div>
+  );
+
   if (isLoadingLibrary || shelvesLoading) {
     return (
-      <div className="space-y-8 animate-pulse" aria-busy="true" aria-label="Loading music feed">
-        <div className="space-y-2">
-          <div className="h-8 w-48 rounded-xl bg-[var(--surface-raised)]" />
-          <div className="h-4 w-64 rounded-lg bg-[var(--surface)]" />
-        </div>
-        <div className="flex gap-4 overflow-hidden">
-          {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="w-40 shrink-0 space-y-2">
-              <div className="w-40 h-40 rounded-[22px] bg-[var(--surface-raised)]" />
-              <div className="h-4 w-28 rounded bg-[var(--surface-raised)]" />
-              <div className="h-3 w-20 rounded bg-[var(--surface)]" />
-            </div>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div key={n} className="h-16 rounded-[18px] bg-[var(--surface-raised)]" />
-          ))}
+      <div className="space-y-8" aria-busy="true" aria-label="Loading your feed">
+        <header className="space-y-3">
+          <div className="h-4 w-28 rounded bg-[var(--surface-raised)] animate-pulse" />
+          <div className="h-10 w-56 rounded-xl bg-[var(--surface-raised)] animate-pulse" />
+          <div className="h-4 w-64 rounded bg-[var(--surface-raised)] animate-pulse" />
+        </header>
+        <section className="space-y-3.5">
+          <div className="h-7 w-44 rounded bg-[var(--surface-raised)] animate-pulse" />
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+            {[0, 1, 2, 3, 4].map((i) => <SkeletonArtworkCard key={i} i={i} />)}
+          </div>
+        </section>
+        <section className="space-y-3.5">
+          <div className="h-7 w-40 rounded bg-[var(--surface-raised)] animate-pulse" />
+          <div className="flex flex-col gap-2.5">
+            {[0, 1, 2, 3].map((i) => <SkeletonTrackRow key={i} i={i} />)}
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  if (libraryError) {
+    return (
+      <div className="min-h-[55vh] flex items-center justify-center">
+        <div className="w-full max-w-md rounded-[28px] bg-[var(--surface)] border border-[var(--border)] p-8 text-center space-y-4">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center text-[var(--accent)]">
+            <AlertTriangle className="w-6 h-6" aria-hidden="true" />
+          </div>
+          <h2 className="text-xl font-bold">Could not load your music feed</h2>
+          <p className="text-sm text-[var(--muted)]">{libraryError}</p>
+          <button
+            type="button"
+            onClick={onRetryLibrary}
+            className="min-h-[48px] px-6 rounded-full bg-[var(--accent)] text-[var(--on-accent)] font-bold inline-flex items-center gap-2 cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
+            Try again
+          </button>
         </div>
       </div>
     );
   }
 
-  if (libraryError || shelvesError) {
+  if (tracks.length === 0) {
     return (
-      <div
-        role="alert"
-        className="rounded-[24px] bg-[var(--surface)] border border-[var(--border)] p-8 text-center space-y-4 my-6"
-      >
-        <div className="w-14 h-14 mx-auto rounded-2xl bg-red-500/15 text-red-400 flex items-center justify-center">
-          <AlertTriangle className="w-7 h-7" aria-hidden="true" />
-        </div>
-        <div>
-          <h2 className="text-xl font-bold">Could not load your music feed</h2>
-          <p className="text-sm text-[var(--muted)] mt-1">
-            {libraryError ?? shelvesError}
+      <div className="min-h-[55vh] flex items-center justify-center">
+        <div className="w-full max-w-md rounded-[28px] bg-[var(--surface)] border border-[var(--border)] p-8 text-center space-y-3">
+          <h2 className="text-xl font-bold">No tracks in your library</h2>
+          <p className="text-sm text-[var(--muted)]">
+            Add a local song from the Add tab, or configure a Jamendo client ID to load online tracks.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            onRetryLibrary();
-            void loadShelves();
-          }}
-          className="min-h-[48px] px-6 rounded-full bg-[var(--accent)] text-[var(--on-accent)] font-bold inline-flex items-center gap-2 cursor-pointer"
-        >
-          <RefreshCw className="w-4 h-4" aria-hidden="true" />
-          Retry
-        </button>
-      </div>
-    );
-  }
-
-  if (!shelves || tracks.length === 0) {
-    return (
-      <div className="rounded-[24px] bg-[var(--surface)] border border-[var(--border)] p-8 text-center space-y-3 my-6">
-        <h2 className="text-xl font-bold">No tracks in your library</h2>
-        <p className="text-sm text-[var(--muted)]">
-          Connect a catalog service or refresh to populate your feed.
-        </p>
       </div>
     );
   }
@@ -137,7 +165,12 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
 
   return (
     <div className="space-y-8">
-      {/* Header / Greeting */}
+      {libraryNotice && (
+        <div role="status" className="flex items-start gap-2 text-xs sm:text-sm text-[var(--muted)] bg-[var(--surface)] border border-[var(--border)] rounded-[14px] px-3.5 py-2.5">
+          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+          <span>{libraryNotice}</span>
+        </div>
+      )}
       <header className="flex flex-wrap items-start sm:items-center justify-between gap-3 sm:gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2 min-[901px]:hidden mb-2">
@@ -155,6 +188,7 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
           <p className="text-sm text-[var(--muted)] mt-2">
             Fresh waves tuned for your current mood
           </p>
+          <p className="text-[11px] text-[var(--muted)] mt-1">Source: {sourceLabel}</p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -169,6 +203,15 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
           >
             <Shuffle className="w-4 h-4" aria-hidden="true" />
             <span>Shuffle All</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAddPlaylistOpen(true)}
+            className="min-h-[44px] px-3.5 sm:px-4 rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] text-xs sm:text-sm font-bold inline-flex items-center gap-2 hover:bg-[var(--surface-raised)] active:scale-95 transition-all cursor-pointer"
+          >
+            <ListMusic className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" />
+            <span>Add Playlist</span>
           </button>
 
           <button
@@ -226,7 +269,7 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
                       {track.title}
                     </div>
                     <div className="text-xs text-[var(--muted)] truncate mt-0.5">
-                      {track.artist} · {isCurrent && currentTime > 0 ? `At ${formatTime(currentTime)}` : formatTime(track.duration)}
+                      {track.artist} Â· {isCurrent && currentTime > 0 ? `At ${formatTime(currentTime)}` : formatTime(track.duration)}
                     </div>
                   </div>
                 </button>
@@ -243,12 +286,12 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
             Jump back in
           </h2>
           <span className="text-xs font-semibold text-[var(--muted)]">
-            {shelves.jumpBackIn.length} tracks
+            {(shelves?.jumpBackIn ?? []).length} tracks
           </span>
         </div>
 
         <div className="shelf-scroll flex gap-4 overflow-x-auto pb-2 snap-x">
-          {shelves.jumpBackIn.map((track: Track) => {
+          {(shelves?.jumpBackIn ?? []).map((track: Track) => {
             const isCurrent = track.id === currentTrackId;
             return (
               <div
@@ -340,7 +383,7 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {shelves.pickedForYou.map((track) => {
+          {(shelves?.pickedForYou ?? []).map((track) => {
             const isCurrent = track.id === currentTrackId;
             const isLiked = likedIds.includes(track.id);
             return (
@@ -380,7 +423,7 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
                       )}
                     </div>
                     <div className="text-xs text-[var(--muted)] truncate mt-0.5">
-                      {track.artist} · {track.moods[0]} · {formatTime(track.duration)}
+                      {track.artist} Â· {track.moods[0]} Â· {formatTime(track.duration)}
                     </div>
                   </div>
                 </button>
@@ -429,7 +472,7 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
           Mixes to explore
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {shelves.mixesToExplore.map((mix) => {
+          {(shelves?.mixesToExplore ?? []).map((mix) => {
             const isForNow = mix.id === recommendedMixId;
             return (
               <button
@@ -441,7 +484,7 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-black/30 backdrop-blur-md">
-                    {isForNow ? `${mix.mood} · For Now` : mix.mood}
+                    {isForNow ? `${mix.mood} Â· For Now` : mix.mood}
                   </span>
                   <span className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center group-hover:bg-[var(--accent)] group-hover:text-[var(--on-accent)] transition-colors">
                     <Play className="w-4 h-4 fill-current ml-0.5" aria-hidden="true" />
@@ -457,8 +500,14 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
         </div>
       </section>
 
-      {/* Add Playlist */}
-      <AddPlaylistCard />
+      <AddPlaylistDialog
+        open={addPlaylistOpen}
+        onClose={() => setAddPlaylistOpen(false)}
+      />
     </div>
   );
 }
+
+
+
+

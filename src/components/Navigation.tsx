@@ -1,10 +1,11 @@
-import {
+﻿import {
   Activity,
   Compass,
   Disc3,
   Heart,
   Library,
   Moon,
+  PlusSquare,
   ScanSearch,
   SlidersHorizontal,
   Sparkles,
@@ -25,6 +26,7 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: typeof Compass }[] = [
   { id: 'feed', label: 'Feed', icon: Compass },
   { id: 'search', label: 'Search', icon: ScanSearch },
   { id: 'playlists', label: 'Playlists', icon: Library },
+  { id: 'add', label: 'Add', icon: PlusSquare },
   { id: 'stats', label: 'Stats', icon: Activity },
   { id: 'lab', label: 'Lab', icon: Sparkles },
   { id: 'settings', label: 'Settings', icon: SlidersHorizontal },
@@ -134,7 +136,7 @@ export function Navigation({ activeTab, onSelectTab, likedCount }: NavigationPro
         className="min-[901px]:hidden fixed bottom-0 inset-x-0 z-30 glass-bar border-t px-2 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))]"
         aria-label="Mobile navigation"
       >
-        <div className="grid grid-cols-6 gap-1 max-w-lg mx-auto">
+        <div className="grid grid-cols-7 gap-0.5 max-w-lg mx-auto">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const isActive = activeTab === id;
             return (
@@ -144,10 +146,10 @@ export function Navigation({ activeTab, onSelectTab, likedCount }: NavigationPro
                 onClick={() => onSelectTab(id)}
                 aria-label={label}
                 aria-current={isActive ? 'page' : undefined}
-                className="min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-[16px] px-1 py-1 transition-colors cursor-pointer"
+                className="min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-[16px] px-0.5 py-1 transition-colors cursor-pointer"
               >
                 <span
-                  className={`flex items-center justify-center w-12 h-7 rounded-full transition-all ${
+                  className={`flex items-center justify-center w-10 h-7 rounded-full transition-all ${
                     isActive
                       ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                       : 'text-[var(--muted)]'
@@ -156,7 +158,7 @@ export function Navigation({ activeTab, onSelectTab, likedCount }: NavigationPro
                   <Icon className="w-[18px] h-[18px]" aria-hidden="true" />
                 </span>
                 <span
-                  className={`text-[11px] leading-none font-semibold ${
+                  className={`text-[10px] leading-none font-semibold ${
                     isActive ? 'text-[var(--text)]' : 'text-[var(--muted)]'
                   }`}
                 >

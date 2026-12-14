@@ -15,7 +15,7 @@ GitHub Pages (/hugomusic/)
               ├── PlayerBackdrop (muted looping video + theme-aware scrim, fade/scale entrance)
               ├── useAudioEngine() ◄──► usePlayerStore (Zustand + localStorage)
               ├── Navigation (Desktop sidebar + Mobile bottom bar + Dark/Light toggle)
-              ├── Screens: FeedScreen | SearchScreen | PlaylistsScreen | StatsScreen | SettingsScreen
+              ├── Screens: FeedScreen (with AddPlaylistDialog) | SearchScreen | PlaylistsScreen | StatsScreen | SettingsScreen
               ├── MiniPlayer (persistent bottom bar + seek + volume + shuffle/repeat + error alert)
               └── NowPlayingModal (Artwork + AudioVisualizer, Synced Lyrics, Drag-to-Reorder Queue, Save PNG Card)
 ```
@@ -49,6 +49,9 @@ GitHub Pages (/hugomusic/)
 | `src/store/usePlayerStore.ts` | Zustand store persisted to `localStorage` (`hugo-music-storage-v3`). Manages queue (`playTrack`, `playNext`, `addToQueue`, `reorderQueue`, `removeFromQueue`), playback, `recentTrackIds`, `customPlaylists`, `likedIds`, `playCounts`, `secondsListened`, `weeklyActivity`, `theme`, `dynamicArtTheme`, `volume`, 5-band EQ, `crossfadeSeconds`, and `sleepTimer`. |
 | `src/hooks/useAudioEngine.ts` | Connects `<audio>` to Web Audio (`5-band BiquadFilterNode` EQ → `GainNode` crossfade → `AnalyserNode` visualizer), preloads next track, integrates `navigator.mediaSession`, and restores persisted `currentTime` on load. |
 | `src/services/musicService.ts` | `IMusicService` interface and `DemoMusicService` implementation + `MOODS`, `DEMO_TRACKS`, and `DEMO_MIXES` (`Late Night`, `Study Focus`, `Workout Drive`, `Morning Warmup`). |
+| `src/services/spotifyAuth.ts` | Spotify Authorization Code + PKCE sign-in (`startSpotifyLogin`, `completeSpotifyLogin`), token refresh, and the one-shot return flags that reopen the Feed and the Add Playlist dialog after the redirect. |
+| `src/services/spotifyService.ts` | Read-only Spotify Web API helper (`parseSpotifyResource`, `fetchSpotifyResourceMeta`, `fetchSpotifyResourceTracks`) that paginates playlists/albums and keeps covers, album names, durations, and source links. |
+| `src/services/playlistImportService.ts` | `importPlaylist()` for public Spotify, Apple Music, YouTube Music, and Amazon Music links (Spotify via the Web API, the others via the reader proxy), plus `localStorage` persistence under `hugo-imported-playlists-v1` (max 8 playlists). |
 | `src/utils/theme.ts` | `resolveTheme`, `computeAccentTokens`, `extractHueFromGradient`, and `applyThemeToDocument` (updates CSS variables and `<meta name="theme-color">`). |
 | `src/utils/shareCard.ts` | `downloadNowPlayingCard(track)` renders a `900×500` PNG card on HTML5 Canvas and triggers download. |
 | `src/utils/format.ts` | `formatTime` and `getGreeting`. |
@@ -64,11 +67,12 @@ GitHub Pages (/hugomusic/)
 | `src/components/TrackArtworkCard.tsx` | Procedural SVG + gradient artwork renderer with active playing indicator. |
 | `src/components/HugoLogo.tsx` | Lazy-loaded brand logo (`loading="lazy"`, `decoding="async"`). |
 | `src/components/PlayerBackdrop.tsx` | Full-screen muted looping video behind the player with a theme-aware scrim (`bg-[var(--bg)]/80`), 300ms mount + 1400ms fade/scale entrance, and `prefers-reduced-motion` opt-out. |
+| `src/components/AddPlaylistDialog.tsx` | Modal opened from the Feed's **Add Playlist** button: detects the provider from a pasted link, handles Spotify sign-in (or a pasted access token), imports the playlist, and lists saved playlists with expandable track rows and source links. |
 
 ### Screens (`src/screens/`)
 | File | Purpose |
 | --- | --- |
-| `src/screens/FeedScreen.tsx` | Home feed with greeting, mobile Dark/Light toggle, **Continue listening**, **Jump back in**, **Moods**, **Picked for you** (Play Next / Queue / Like), and **Mixes to explore** (with time-of-day `"For Now"` highlight). |
+| `src/screens/FeedScreen.tsx` | Home feed with greeting, mobile Dark/Light toggle, **Add Playlist** (opens `AddPlaylistDialog`), **Continue listening**, **Jump back in**, **Moods**, **Picked for you** (Play Next / Queue / Like), and **Mixes to explore** (with time-of-day `"For Now"` highlight). |
 | `src/screens/SearchScreen.tsx` | Fast search with 160ms debounced **Songs / Artists / Albums** suggestion chips and mood filter chips. |
 | `src/screens/PlaylistsScreen.tsx` | **Liked**, **Top (Most Played)**, and **Custom** playlists (`localStorage`-persisted create/delete/add-tracks/play). |
 | `src/screens/StatsScreen.tsx` | Listening KPIs, **Your week in music** 7-day bar chart, and **Top tracks**. |

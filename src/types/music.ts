@@ -11,6 +11,8 @@ export interface TrackArtwork {
   pattern: 'waves' | 'orbits' | 'prism' | 'pulse' | 'horizon' | 'grid' | 'canopy' | 'eclipse';
 }
 
+export type TrackSource = 'demo' | 'jamendo' | 'local';
+
 export interface Track {
   id: string;
   title: string;
@@ -22,6 +24,8 @@ export interface Track {
   bpm: number;
   artwork: TrackArtwork;
   lyrics: LyricLine[];
+  source?: TrackSource;
+  genre?: string;
 }
 
 export interface Mix {
@@ -41,7 +45,7 @@ export interface HomeShelves {
 
 export type ThemeMode = 'system' | 'light' | 'dark' | 'amoled';
 
-export type NavTab = 'feed' | 'search' | 'playlists' | 'stats' | 'lab' | 'settings';
+export type NavTab = 'feed' | 'search' | 'playlists' | 'stats' | 'lab' | 'add' | 'settings';
 
 export type RepeatMode = 'off' | 'all' | 'one';
 

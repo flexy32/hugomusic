@@ -53,6 +53,8 @@ export interface SpotifyTrack {
   id: string;
   title: string;
   artists: string;
+  album?: string;
+  artworkUrl?: string;
   durationMs?: number;
   trackNumber?: number;
   explicit: boolean;
@@ -368,7 +370,9 @@ async function resolveSpotifyContext(tokenOverride?: string): Promise<SpotifyReq
     return { token: savedToken };
   }
 
-  throw new SpotifyApiError('Connect Spotify in Settings, or paste an access token.');
+  throw new SpotifyApiError(
+    'Connect Spotify in the Add Playlist panel, or paste an access token there.'
+  );
 }
 
 function toAlbumCover(
@@ -406,10 +410,14 @@ function toTrack(value: unknown): SpotifyTrack | null {
         .filter((name): name is string => typeof name === 'string')
     : [];
   const external = asRecord(record.external_urls);
+  const album = asRecord(record.album);
+  const image = pickLargestImage(album?.images);
   return {
     id: record.id,
     title: typeof record.name === 'string' ? record.name : 'Untitled track',
     artists: artists.join(', '),
+    album: typeof album?.name === 'string' ? album.name : undefined,
+    artworkUrl: image?.url,
     durationMs: typeof record.duration_ms === 'number' ? record.duration_ms : undefined,
     trackNumber: typeof record.track_number === 'number' ? record.track_number : undefined,
     explicit: record.explicit === true,

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Disc3, Heart, ListStart, Music2, Plus, Search as SearchIcon, User, X } from 'lucide-react';
+﻿import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Disc3, Heart, ListStart, Music2, Plus, RefreshCw, Search as SearchIcon, User, X } from 'lucide-react';
 import { MOODS, musicService } from '../services/musicService';
 import { usePlayerStore } from '../store/usePlayerStore';
 import type { MoodId, Track } from '../types/music';
@@ -11,11 +11,25 @@ interface SearchScreenProps {
   onSelectMood: (mood: MoodId | null) => void;
 }
 
+function matchesQuery(track: Track, q: string): boolean {
+  const s = q.toLowerCase();
+  return (
+    track.title.toLowerCase().includes(s) ||
+    track.artist.toLowerCase().includes(s) ||
+    track.album.toLowerCase().includes(s) ||
+    (track.genre ?? '').toLowerCase().includes(s) ||
+    track.moods.some((m) => m.toLowerCase().includes(s)) ||
+    track.lyrics.some((l) => l.text.toLowerCase().includes(s))
+  );
+}
+
 export function SearchScreen({ selectedMood, onSelectMood }: SearchScreenProps) {
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [results, setResults] = useState<Track[]>([]);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const tracks = usePlayerStore((s) => s.tracks);
   const currentTrackId = usePlayerStore((s) => s.currentTrackId);
@@ -30,23 +44,48 @@ export function SearchScreen({ selectedMood, onSelectMood }: SearchScreenProps) 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedQuery(query);
-    }, 160);
+    }, 250);
     return () => window.clearTimeout(timer);
   }, [query]);
 
   useEffect(() => {
     let cancelled = false;
     setSearching(true);
-    void musicService.searchTracks(debouncedQuery, selectedMood).then((tracks) => {
-      if (!cancelled) {
-        setResults(tracks);
+    setSearchError(null);
+    void musicService
+      .searchTracks(debouncedQuery, selectedMood)
+      .then((found) => {
+        if (cancelled) return;
+        const q = debouncedQuery.trim();
+        // Merge local/uploaded tracks so they are searchable alongside the catalog.
+        const localMatches = tracks.filter((t) => {
+          if (t.source !== 'local') return false;
+          if (selectedMood && !t.moods.includes(selectedMood)) return false;
+          if (!q) return true;
+          return matchesQuery(t, q);
+        });
+        const seen = new Set<string>();
+        const merged = [...localMatches, ...found].filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)));
+        setResults(merged);
         setSearching(false);
-      }
-    });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        // Fallback: at least search local tracks client-side.
+        const q = debouncedQuery.trim();
+        const localMatches = tracks.filter((t) => {
+          if (selectedMood && !t.moods.includes(selectedMood)) return false;
+          if (!q) return true;
+          return matchesQuery(t, q);
+        });
+        setResults(localMatches);
+        setSearchError(err instanceof Error ? err.message : 'Search failed.');
+        setSearching(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [debouncedQuery, selectedMood]);
+  }, [debouncedQuery, selectedMood, reloadKey, tracks]);
 
   const suggestions = useMemo(() => {
     const q = debouncedQuery.trim().toLowerCase();
@@ -82,7 +121,6 @@ export function SearchScreen({ selectedMood, onSelectMood }: SearchScreenProps) 
         </p>
       </header>
 
-      {/* Search Box */}
       <div className="relative">
         <SearchIcon
           className="w-5 h-5 text-[var(--muted)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -108,7 +146,6 @@ export function SearchScreen({ selectedMood, onSelectMood }: SearchScreenProps) 
         )}
       </div>
 
-      {/* Debounced Suggestions for Songs, Artists & Albums */}
       {suggestions.length > 0 && (
         <div className="flex flex-wrap items-center gap-2" aria-label="Search suggestions">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--muted)] mr-1">
@@ -130,7 +167,6 @@ export function SearchScreen({ selectedMood, onSelectMood }: SearchScreenProps) 
         </div>
       )}
 
-      {/* Mood Chips */}
       <div className="shelf-scroll flex items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter by mood">
         <button
           type="button"
@@ -164,7 +200,6 @@ export function SearchScreen({ selectedMood, onSelectMood }: SearchScreenProps) 
         })}
       </div>
 
-      {/* Live Results */}
       <section aria-label="Search results" className="space-y-3">
         <div className="flex items-center justify-between text-xs font-semibold text-[var(--muted)]">
           <span>
@@ -174,7 +209,26 @@ export function SearchScreen({ selectedMood, onSelectMood }: SearchScreenProps) 
           </span>
         </div>
 
-        {results.length === 0 && !searching ? (
+        {searchError && (
+          <div className="rounded-[20px] bg-[var(--surface)] border border-red-500/25 p-4 flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-bold">Search failed</div>
+              <p className="text-xs text-[var(--muted)] mt-1">{searchError} {results.length > 0 ? 'Showing local matches.' : ''}</p>
+            </div>
+            <button type="button" onClick={() => setReloadKey((k) => k + 1)} className="min-h-[40px] px-3 rounded-full bg-[var(--surface-raised)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> Retry
+            </button>
+          </div>
+        )}
+
+        {searching && results.length === 0 && !searchError ? (
+          <div className="space-y-2.5" aria-busy="true" aria-label="Searching">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-[72px] rounded-[20px] bg-[var(--surface)] border border-[var(--border)] animate-pulse" />
+            ))}
+          </div>
+        ) : results.length === 0 && !searching && !searchError ? (
           <div className="rounded-[24px] bg-[var(--surface)] border border-[var(--border)] p-8 text-center space-y-3">
             <div className="text-lg font-bold">No matching tracks</div>
             <p className="text-sm text-[var(--muted)]">
@@ -202,7 +256,7 @@ export function SearchScreen({ selectedMood, onSelectMood }: SearchScreenProps) 
                   className={`flex items-center justify-between gap-2 p-2.5 rounded-[20px] border transition-colors ${
                     isCurrent
                       ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40'
-                      : 'bg-[var(--surface)] border-[var(--border)] hover:bg-[var(--surface-raised)]'
+                      : 'bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-raised)]'
                   }`}
                 >
                   <button
@@ -218,15 +272,12 @@ export function SearchScreen({ selectedMood, onSelectMood }: SearchScreenProps) 
                       isPlaying={isCurrent && isPlaying}
                     />
                     <div className="min-w-0 flex-1">
-                      <div
-                        className={`text-sm font-bold truncate ${
-                          isCurrent ? 'text-[var(--accent)]' : ''
-                        }`}
-                      >
+                      <div className={`text-sm font-bold truncate ${isCurrent ? 'text-[var(--accent)]' : ''}`}>
                         {track.title}
                       </div>
                       <div className="text-xs text-[var(--muted)] truncate mt-0.5">
                         {track.artist} · {track.album} · {formatTime(track.duration)}
+                        {track.source === 'local' ? ' · Local' : ''}
                       </div>
                     </div>
                   </button>
@@ -258,9 +309,7 @@ export function SearchScreen({ selectedMood, onSelectMood }: SearchScreenProps) 
                       onClick={() => toggleLike(track.id)}
                       aria-label={isLiked ? `Unlike ${track.title}` : `Like ${track.title}`}
                       className={`min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full transition-colors cursor-pointer ${
-                        isLiked
-                          ? 'text-[var(--accent)]'
-                          : 'text-[var(--muted)] hover:text-[var(--text)]'
+                        isLiked ? 'text-[var(--accent)]' : 'text-[var(--muted)] hover:text-[var(--text)]'
                       }`}
                     >
                       <Heart className={`w-5 h-5 ${isLiked ? 'fill-current' : ''}`} aria-hidden="true" />

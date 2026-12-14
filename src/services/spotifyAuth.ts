@@ -20,6 +20,7 @@ const VERIFIER_KEY = 'hugo-spotify-pkce-verifier';
 const STATE_KEY = 'hugo-spotify-pkce-state';
 const RETURN_HASH_KEY = 'hugo-spotify-return-hash';
 const RETURN_VIEW_KEY = 'hugo-spotify-return-view';
+const REOPEN_DIALOG_KEY = 'hugo-spotify-reopen-dialog';
 const ERROR_KEY = 'hugo-spotify-auth-error';
 
 export const SPOTIFY_AUTH_EVENT = 'hugo-spotify-auth-changed';
@@ -202,8 +203,10 @@ export function captureSpotifyRedirect(): SpotifyRedirectParams | null {
   if (!code && !error) return null;
 
   const returnHash = safeGet(window.sessionStorage, RETURN_HASH_KEY) ?? '#/player';
-  // Let the app reopen the Feed so the result (or the reason it failed) is visible.
+  // Let the app reopen the Feed and the Add Playlist dialog so the result (or
+  // the reason it failed) is visible right where the listener started.
   safeSet(window.sessionStorage, RETURN_VIEW_KEY, '1');
+  safeSet(window.sessionStorage, REOPEN_DIALOG_KEY, '1');
   url.search = '';
   window.history.replaceState({}, '', `${url.pathname}${returnHash}`);
 
@@ -215,11 +218,22 @@ export function captureSpotifyRedirect(): SpotifyRedirectParams | null {
   };
 }
 
-/** True once, right after Spotify redirects back, so App can open Settings. */
+/** True once, right after Spotify redirects back, so App can open the Feed. */
 export function consumeSpotifyReturnView(): boolean {
   const flag = safeGet(window.sessionStorage, RETURN_VIEW_KEY);
   if (!flag) return false;
   safeRemove(window.sessionStorage, RETURN_VIEW_KEY);
+  return true;
+}
+
+/**
+ * True once, right after Spotify redirects back, so the Feed can reopen the
+ * Add Playlist dialog that started the sign-in.
+ */
+export function consumeSpotifyReopenDialog(): boolean {
+  const flag = safeGet(window.sessionStorage, REOPEN_DIALOG_KEY);
+  if (!flag) return false;
+  safeRemove(window.sessionStorage, REOPEN_DIALOG_KEY);
   return true;
 }
 
@@ -259,7 +273,7 @@ function describeAuthError(code: string, description?: string): string {
       : code === 'invalid_client' || code === 'unauthorized_client'
         ? 'Spotify rejected this app. Check that the Client ID in src/config/spotify.ts matches the dashboard and that the app is active.'
         : code === 'redirect_uri_mismatch' || code === 'invalid_redirect_uri'
-          ? 'The Redirect URI does not match the Spotify dashboard. Add the exact URI shown in Settings, including the trailing slash.'
+          ? 'The Redirect URI does not match the Spotify dashboard. Add the exact URI shown in the Add Playlist panel, including the trailing slash.'
           : code === 'invalid_grant'
             ? 'Spotify rejected the authorization code. It may have expired or already been used — try connecting again.'
             : code === 'server_error' || code === 'temporarily_unavailable'

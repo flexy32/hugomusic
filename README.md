@@ -4,16 +4,17 @@ A responsive web music player inspired by the open-source Android music player *
 
 ## Features
 
-- **Design System**: `Google Sans Flex` variable font (`public/fonts/google_sans_flex.ttf`), Dark (`#100F0F`), Light (`#FAF7F1`), pure-black AMOLED (`#000000`), and System themes, plus an Accent Hue slider defaulting to `#C9FB00` with `#012226` contrast ink.
+- **Design System**: `Instrument Serif` display headings + `Inter` body text (self-hosted in `public/fonts/`), Dark (`#100F0F`), Light (`#FAF7F1`), pure-black AMOLED (`#000000`), and System themes, plus **Dynamic Album Art Colors** that derive the accent from the playing track. Default accent is `#C9FB00` with `#012226` contrast ink.
 - **Navigation**: Glass-styled bottom navigation bar on mobile (`<= 900px`) and a sticky left rail on desktop (`> 900px`), with `48px+` touch targets and accessible `aria-label` attributes on all icon-only controls.
 - **Screens**:
-  - **Feed**: Time-of-day greeting, *Jump back in* horizontal shelf, Mood tiles, *Picked for you*, and *Mixes to explore*.
+  - **Feed**: Time-of-day greeting, **Add Playlist** (import public playlists from Spotify, Apple Music, YouTube Music, or Amazon Music), *Jump back in* shelf, Mood tiles, *Picked for you*, and *Mixes to explore*.
   - **Search**: Live-filtered search across titles, artists, albums, moods, and lyrics, with mood filter chips.
   - **Playlists**: *Liked Songs* and *Most Played* collections with empty states and one-tap Play All.
   - **Stats**: Minutes listened, total plays, and top tracks with proportional progress bars.
-  - **Settings**: Theme selector, accent hue slider, master volume, 5-band Web Audio biquad equalizer (`60 Hz`, `250 Hz`, `1k Hz`, `4k Hz`, `12k Hz`), sleep timer (`Off`, `15 min`, `30 min`, `60 min`), and LastWave GPL-3.0 credits.
+  - **Settings**: Theme selector, master volume, 5-band Web Audio biquad equalizer (`60 Hz`, `250 Hz`, `1k Hz`, `4k Hz`, `12k Hz`), crossfade, sleep timer (`Off`, `15 min`, `30 min`, `60 min`), and LastWave GPL-3.0 credits.
+- **Add Playlist**: `AddPlaylistDialog` detects the provider from a pasted public link, walks through Spotify PKCE sign-in (or a pasted access token), then imports the track list with covers, album names, durations, and source links. Imported playlists are saved in `localStorage` (8 most recent).
 - **Mini-Player & Full-Screen Now Playing**: Blurred glass mini-player above the navigation bar that expands into a full-screen Now Playing modal with artwork, seek bar, shuffle, previous, play/pause, next, repeat, like button, centered auto-scrolling synced lyrics, and interactive queue management.
-- **Service Architecture**: Demo catalog of 8 original tracks and synthesized `.wav` audio files sits behind `IMusicService` (`src/services/musicService.ts`) so a real streaming API can replace `DemoMusicService` cleanly.
+- **Service Architecture**: Demo catalog of 9 original tracks and synthesized `.wav` audio files sits behind `IMusicService` (`src/services/musicService.ts`) so a real streaming API can replace `DemoMusicService` cleanly.
 
 ## Routes
 
