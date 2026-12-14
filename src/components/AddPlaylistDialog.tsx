@@ -110,6 +110,15 @@ export function AddPlaylistDialog({ open, onClose }: AddPlaylistDialogProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const provider = detectPlaylistProvider(input);
   const redirectUri = getSpotifyRedirectUri();
+  const connectTimer = useRef<number | null>(null);
+  const errorRef = useRef<HTMLParagraphElement | null>(null);
+
+  const stopConnectTimer = () => {
+    if (connectTimer.current !== null) {
+      window.clearTimeout(connectTimer.current);
+      connectTimer.current = null;
+    }
+  };
 
   // Refresh saved playlists and focus the link field each time the modal opens.
   useEffect(() => {
@@ -150,14 +159,45 @@ export function AddPlaylistDialog({ open, onClose }: AddPlaylistDialogProps) {
     return () => window.removeEventListener(SPOTIFY_AUTH_EVENT, sync);
   }, []);
 
+  // Coming back with the Back button can restore this dialog with the
+  // connect button stuck. Reset it, and clear the timer on unmount.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        stopConnectTimer();
+        setConnecting(false);
+      }
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      window.removeEventListener('pageshow', onPageShow);
+      stopConnectTimer();
+    };
+  }, []);
+
+  // Make sure a failure is visible inside the scrollable dialog.
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [error]);
+
   if (!open) return null;
 
   const handleConnect = async () => {
     setError(null);
     setConnecting(true);
+    // If Spotify never opens (blocked by VPN/firewall/ad blocker/privacy
+    // extension), unstick the button and explain instead of failing silently.
+    stopConnectTimer();
+    connectTimer.current = window.setTimeout(() => {
+      setConnecting(false);
+      setError(
+        'Spotify did not open. Check that accounts.spotify.com is not blocked by a VPN, firewall, ad blocker, or privacy extension, then try again.'
+      );
+    }, 10000);
     try {
       await startSpotifyLogin();
     } catch (err) {
+      stopConnectTimer();
       setError(err instanceof Error ? err.message : 'Could not open Spotify login.');
       setConnecting(false);
     }
@@ -452,6 +492,7 @@ export function AddPlaylistDialog({ open, onClose }: AddPlaylistDialogProps) {
 
           {error && (
             <p
+              ref={errorRef}
               role="alert"
               className="text-xs leading-relaxed text-red-600 dark:text-red-300 bg-red-500/10 border border-red-500/25 rounded-[14px] px-3.5 py-2.5"
             >

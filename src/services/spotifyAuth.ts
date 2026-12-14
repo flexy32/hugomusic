@@ -157,8 +157,14 @@ function cleanupPkce(): void {
  */
 export async function startSpotifyLogin(): Promise<void> {
   if (window.location.hostname === 'localhost') {
+    // Spotify rejects "localhost" redirect URIs but accepts the loopback IP.
+    // Windows dev servers usually open on localhost, so move to 127.0.0.1
+    // (same port and path) and let the listener press Connect again there.
+    const loopback = new URL(window.location.href);
+    loopback.hostname = '127.0.0.1';
+    window.location.replace(loopback.toString());
     throw new Error(
-      `Spotify rejects "localhost" redirect URIs. Open the dev server at http://127.0.0.1:${window.location.port || '5173'}/hugomusic/ instead, and register that exact URI in the dashboard.`
+      `Spotify does not accept "localhost". Moving to ${loopback.origin}. Press Connect Spotify again, and register ${getSpotifyRedirectUri().replace('localhost', '127.0.0.1')} in the Spotify dashboard.`
     );
   }
   if (!window.isSecureContext || !window.crypto?.subtle) {
