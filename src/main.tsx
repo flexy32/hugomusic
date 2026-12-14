@@ -21,6 +21,26 @@ if (spotifyRedirect) {
 const isProd = (import.meta as ImportMeta & { env?: { PROD?: boolean } }).env?.PROD;
 if ('serviceWorker' in navigator && isProd) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').then((registration) => {
+      const notify = (worker: ServiceWorker) => {
+        window.dispatchEvent(new CustomEvent('hugo-sw-update', { detail: { worker } }));
+      };
+      if (registration.waiting) notify(registration.waiting);
+      registration.addEventListener('updatefound', () => {
+        const next = registration.installing;
+        if (!next) return;
+        next.addEventListener('statechange', () => {
+          if (next.state === 'installed' && navigator.serviceWorker.controller) {
+            notify(next);
+          }
+        });
+      });
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (refreshing) return;
+        refreshing = true;
+        window.location.reload();
+      });
+    }).catch(() => {});
   });
 }

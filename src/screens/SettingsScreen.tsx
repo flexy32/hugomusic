@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Info,
   Moon,
@@ -205,7 +205,7 @@ export function SettingsScreen() {
                 5-Band Equalizer
               </h2>
               <p className="text-xs text-[var(--muted)]">
-                Web Audio biquad filters Â· {eqPreset}
+                Web Audio biquad filters · {eqPreset}
               </p>
             </div>
           </div>
@@ -371,7 +371,7 @@ export function SettingsScreen() {
               About Hugo Music
             </h2>
             <p className="text-xs text-[var(--muted)]">
-              Version 4.2.2 Â· Web Player Â· flexy32.github.io/hugomusic
+              Version 4.2.2 · Web Player · flexy32.github.io/hugomusic
             </p>
           </div>
         </div>
@@ -382,7 +382,7 @@ export function SettingsScreen() {
             <strong className="text-[var(--text)]">Hugo Music</strong> is a distraction-free web and
             Android music player featuring 24 curated tracks across 8 editorial mixes, synced lyrics,
             a live 5-band Web Audio equalizer, smooth crossfades, dynamic album-art theming, and an
-            interactive WebGL Explore galleryâ€”all installable as an offline-ready PWA.
+            interactive WebGL Explore gallery—all installable as an offline-ready PWA.
           </div>
         </div>
 
@@ -396,6 +396,47 @@ export function SettingsScreen() {
             GitHub Repository
           </a>
         </div>
+      </section>
+
+      {/* About / Licensing */}
+      <section
+        aria-labelledby="settings-about"
+        className="rounded-[24px] bg-[var(--surface)] border border-[var(--border)] p-5 space-y-3"
+      >
+        <div className="flex items-center gap-2.5">
+          <Info className="w-5 h-5 text-[var(--accent)]" aria-hidden="true" />
+          <div>
+            <h2 id="settings-about" className="text-lg font-extrabold tracking-tight">
+              About
+            </h2>
+            <p className="text-xs text-[var(--muted)]">
+              Hugo Music v4.2.2
+            </p>
+          </div>
+        </div>
+        <p className="text-sm text-[var(--muted)] leading-relaxed">
+          Hugo Music is a responsive web music player inspired by and crediting{' '}
+          <a
+            href="https://github.com/LastWave-Native/LastWave"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[var(--accent)] underline underline-offset-2"
+          >
+            LastWave-Native
+          </a>{' '}
+          (GPL-3.0). Source:{' '}
+          <a
+            href="https://github.com/flexy32/hugomusic"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[var(--accent)] underline underline-offset-2"
+          >
+            github.com/flexy32/hugomusic
+          </a>.
+        </p>
+        <p className="text-xs text-[var(--muted)]">
+          Audio uses the Web Audio API (5-band EQ) with local licensed/royalty-free demo tracks and optional Jamendo catalog playback.
+        </p>
       </section>
     </div>
   );

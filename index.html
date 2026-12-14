@@ -6,27 +6,34 @@
     <meta name="theme-color" content="#000000" />
     <meta
       name="description"
-      content="Listen to Hugo Music on the web or Android—enjoy distraction-free playback, timed lyrics, a 5-band Web Audio equalizer, and customizable themes."
+      content="Listen to Hugo Music on the web or Android - distraction-free playback, timed lyrics, a 5-band Web Audio equalizer, and customizable themes."
     />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; frame-src https://open.spotify.com https://accounts.spotify.com; worker-src 'self' blob:; manifest-src 'self'" />
     <link rel="canonical" href="https://flexy32.github.io/hugomusic/" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://flexy32.github.io/hugomusic/" />
-    <meta property="og:title" content="Hugo Music — Music Player for Android &amp; Web" />
+    <meta property="og:site_name" content="Hugo Music" />
+    <meta property="og:title" content="Hugo Music - Music Player for Android &amp; Web" />
     <meta
       property="og:description"
-      content="Listen to Hugo Music on the web or Android—enjoy distraction-free playback, timed lyrics, a 5-band Web Audio equalizer, and customizable themes."
+      content="Listen to Hugo Music on the web or Android - distraction-free playback, timed lyrics, a 5-band Web Audio equalizer, and customizable themes."
     />
-    <meta property="og:image" content="https://flexy32.github.io/hugomusic/hugo-logo.jpg" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content="https://flexy32.github.io/hugomusic/og-image.png" />
+    <meta property="og:image:width" content="2400" />
+    <meta property="og:image:height" content="1260" />
+    <meta property="og:image:alt" content="Hugo Music player preview" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content="https://flexy32.github.io/hugomusic/" />
-    <meta name="twitter:title" content="Hugo Music — Music Player for Android &amp; Web" />
+    <meta name="twitter:title" content="Hugo Music - Music Player for Android &amp; Web" />
     <meta
       name="twitter:description"
-      content="Listen to Hugo Music on the web or Android—enjoy distraction-free playback, timed lyrics, a 5-band Web Audio equalizer, and customizable themes."
+      content="Listen to Hugo Music on the web or Android - distraction-free playback, timed lyrics, a 5-band Web Audio equalizer, and customizable themes."
     />
-    <meta name="twitter:image" content="https://flexy32.github.io/hugomusic/hugo-logo.jpg" />
-    <title>Hugo Music — Music Player for Android &amp; Web</title>
-    <link rel="icon" type="image/jpeg" href="./hugo-logo.jpg" />
+    <meta name="twitter:image" content="https://flexy32.github.io/hugomusic/og-image.png" />
+    <title>Hugo Music - Music Player for Android &amp; Web</title>
+    <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -39,7 +46,7 @@
       rel="stylesheet"
     />
     <style>
-      /* Self-hosted fonts (SIL Open Font License 1.1 — see ./fonts/INSTRUMENT_SERIF_OFL.txt & ./fonts/INTER_OFL.txt) */
+      /* Self-hosted fonts (SIL Open Font License 1.1 - see ./fonts/INSTRUMENT_SERIF_OFL.txt & ./fonts/INTER_OFL.txt) */
       @font-face {
         font-family: "Instrument Serif";
         src: url("./fonts/instrument-serif-latin-400-normal.woff2") format("woff2");

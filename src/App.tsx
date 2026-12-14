@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { musicService, getMusicSourceLabel } from './services/musicService';
 import { usePlayerStore } from './store/usePlayerStore';
 import { useAudioEngine } from './hooks/useAudioEngine';
@@ -23,6 +23,7 @@ const LabGalleryScreen = lazy(() =>
 
 export function App() {
   const [searchMood, setSearchMood] = useState<MoodId | null>(null);
+  const [updateWorker, setUpdateWorker] = useState<ServiceWorker | null>(null);
 
   const activeTab = usePlayerStore((s) => s.activeTab);
   const setActiveTab = usePlayerStore((s) => s.setActiveTab);
@@ -105,6 +106,16 @@ export function App() {
     }
   }, [setActiveTab]);
 
+  // Service worker update prompt.
+  useEffect(() => {
+    const onUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<{ worker?: ServiceWorker }>).detail;
+      if (detail?.worker) setUpdateWorker(detail.worker);
+    };
+    window.addEventListener('hugo-sw-update', onUpdate as EventListener);
+    return () => window.removeEventListener('hugo-sw-update', onUpdate as EventListener);
+  }, []);
+
   // Global keyboard shortcuts inside the Web Player
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -165,6 +176,34 @@ export function App() {
             : 'relative z-10 flex-1 min-w-0 px-4 sm:px-8 pt-6 pb-[160px] min-[901px]:pb-[112px]'
         }
       >
+        {updateWorker && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-[var(--border)] bg-[var(--surface)]/90 px-4 py-3 shadow-sm backdrop-blur"
+          >
+            <div>
+              <p className="text-sm font-bold">Update available</p>
+              <p className="text-xs text-[var(--muted)]">Reload to use the latest version of Hugo Music.</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setUpdateWorker(null)}
+                className="min-h-[40px] px-3 rounded-full text-xs font-bold text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
+              >
+                Later
+              </button>
+              <button
+                type="button"
+                onClick={() => updateWorker.postMessage({ type: 'SKIP_WAITING' })}
+                className="min-h-[40px] px-4 rounded-full bg-[var(--accent)] text-[var(--on-accent)] text-xs font-bold cursor-pointer"
+              >
+                Reload
+              </button>
+            </div>
+          </div>
+        )}
         {activeTab === 'lab' ? (
           <div key="lab" className="w-full h-full animate-tab-enter">
             <Suspense

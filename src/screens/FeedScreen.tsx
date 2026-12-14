@@ -1,13 +1,13 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, Heart, ListMusic, ListStart, Play, Plus, RefreshCw, Shuffle, Sparkles } from 'lucide-react';
 import { MOODS, musicService, getMusicSourceLabel } from '../services/musicService';
 import { usePlayerStore } from '../store/usePlayerStore';
 import type { HomeShelves, MoodId, Track } from '../types/music';
+
 import { formatTime, getGreeting } from '../utils/format';
 import { HugoLogo } from '../components/HugoLogo';
 import { TrackArtworkCard } from '../components/TrackArtworkCard';
 import { AddPlaylistDialog } from '../components/AddPlaylistDialog';
-import { HugoLogo } from '../components/HugoLogo';
 import { consumeSpotifyReopenDialog } from '../services/spotifyAuth';
 
 interface FeedScreenProps {
@@ -249,7 +249,7 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
                       {track.title}
                     </div>
                     <div className="text-xs text-[var(--muted)] truncate mt-0.5">
-                      {track.artist} Â· {isCurrent && currentTime > 0 ? `At ${formatTime(currentTime)}` : formatTime(track.duration)}
+                      {track.artist} · {isCurrent && currentTime > 0 ? `At ${formatTime(currentTime)}` : formatTime(track.duration)}
                     </div>
                   </div>
                 </button>
@@ -403,7 +403,7 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
                       )}
                     </div>
                     <div className="text-xs text-[var(--muted)] truncate mt-0.5">
-                      {track.artist} Â· {track.moods[0]} Â· {formatTime(track.duration)}
+                      {track.artist} · {track.moods[0]} · {formatTime(track.duration)}
                     </div>
                   </div>
                 </button>
@@ -464,7 +464,7 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-black/30 backdrop-blur-md">
-                    {isForNow ? `${mix.mood} Â· For Now` : mix.mood}
+                    {isForNow ? `${mix.mood} · For Now` : mix.mood}
                   </span>
                   <span className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center group-hover:bg-[var(--accent)] group-hover:text-[var(--on-accent)] transition-colors">
                     <Play className="w-4 h-4 fill-current ml-0.5" aria-hidden="true" />
@@ -487,7 +487,6 @@ export function FeedScreen({ onSelectMood, onRetryLibrary }: FeedScreenProps) {
     </div>
   );
 }
-
 
 
 
